@@ -7,7 +7,7 @@ export function mdTable(rows: readonly (readonly string[])[]): string {
     Array.from(row, (c) =>
       (c ?? '')
         .replace(/\r\n?|\n/g, '<br>')
-        .replace(/(\\*)\|/g, (m, slashes: string) => (slashes.length % 2 ? m : `${slashes}\\|`))
+        .replace(/(?<!\\)(\\*)\|/g, (m, slashes: string) => (slashes.length % 2 ? m : `${slashes}\\|`))
         .trim(),
     ),
   );
@@ -23,7 +23,7 @@ export function fence(code: string, lang = ''): string {
   let marks = '```';
   while (code.includes(marks)) marks += '`';
   const info = lang.replace(/[^\w+#.-]/g, '');
-  return `${marks}${info}\n${code.replace(/[\r\n]+$/, '')}\n${marks}`;
+  return `${marks}${info}\n${code.replace(/(?<![\r\n])[\r\n]+$/, '')}\n${marks}`;
 }
 
 const URL_PATTERN = /(\bhttps?:\/\/[^\s<>`[\]"\\]+)/i;
@@ -111,6 +111,18 @@ export function splitFences(md: string): Block[] {
   return blocks;
 }
 
+/** The marks that would close a code block left open at the end, else ''. */
+export function openFence(md: string): string {
+  let open = '';
+  for (const line of md.split('\n')) {
+    const [, marks = '', rest = ''] = FENCE_LINE.exec(line) ?? [];
+    if (open) {
+      if (marks.startsWith(open) && !rest.trim()) open = '';
+    } else if (marks && !(marks.startsWith('`') && rest.includes('`'))) open = marks;
+  }
+  return open;
+}
+
 /** Applies a change to text outside fenced blocks and inline code spans. */
 export function mapProse(md: string, change: (text: string) => string): string {
   return splitFences(md)
@@ -139,7 +151,7 @@ function tidyLines(block: string): string {
   return block
     .replace(/^\*\*[ \t]*\*\*$/gm, '')
     .replace(/^#{1,6}[ \t]*$/gm, '')
-    .replace(/[ \t]+$/gm, (m) => (m === '  ' ? m : ''));
+    .replace(/(?<![ \t])[ \t]+$/gm, (m) => (m === '  ' ? m : ''));
 }
 
 function footnoteIds(md: string): Set<string> {
@@ -147,7 +159,7 @@ function footnoteIds(md: string): Set<string> {
   for (const block of splitFences(md)) {
     if (block.code) continue;
     for (const line of block.lines) {
-      const id = /^\[\^([^\]\s]+)\]:/.exec(line)?.[1];
+      const id = /^\[\^([^[\]\s]+)\]:/.exec(line)?.[1];
       if (id) ids.add(id);
     }
   }
@@ -158,7 +170,7 @@ export function tidy(md: string): string {
   const clean = mapProse(normalizeNewlines(md), tidyProse);
   const defined = footnoteIds(clean);
   const marked = mapProse(clean, (text) =>
-    text.replace(/(?<!\\)\[\^([^\]\s]+)\](?!:)/g, (m, id: string) =>
+    text.replace(/(?<!\\)\[\^([^[\]\s]+)\](?!:)/g, (m, id: string) =>
       defined.has(id) ? m : `<sup>${id}</sup>`,
     ),
   );
@@ -170,7 +182,7 @@ export function tidy(md: string): string {
     .filter((l, i) => l.code || l.text || lines[i - 1]?.code !== false || lines[i - 1]?.text !== '')
     .map((l) => l.text)
     .join('\n');
-  return `${out.replace(/^\n+/, '').replace(/\s+$/, '')}\n`;
+  return `${out.replace(/^\n+/, '').trimEnd()}\n`;
 }
 
 /** Makes footnote ids unique when several documents are joined into one. */
@@ -178,7 +190,7 @@ export function scopeFootnotes(md: string, prefix: string): string {
   const defined = footnoteIds(md);
   if (!defined.size) return md;
   return mapProse(md, (text) =>
-    text.replace(/(?<!\\)\[\^([^\]\s]+)\]/g, (m, id: string) =>
+    text.replace(/(?<!\\)\[\^([^[\]\s]+)\]/g, (m, id: string) =>
       defined.has(id) ? `[^${prefix}-${id}]` : m,
     ),
   );
@@ -190,8 +202,10 @@ export const heading = (level: number, text: string): string =>
 
 /** Wraps text in emphasis marks, keeping surrounding spaces outside them. */
 export function emphasize(text: string, bold: boolean, italic: boolean): string {
-  const [, lead = '', body = '', tail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
+  const body = text.trim();
   if (!body) return text;
+  const lead = text.slice(0, text.length - text.trimStart().length);
+  const tail = text.slice(text.trimEnd().length);
   const mark = `${bold ? '**' : ''}${italic ? '*' : ''}`;
   return `${lead}${mark}${body}${mark}${tail}`;
 }

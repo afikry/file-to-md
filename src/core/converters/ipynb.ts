@@ -32,7 +32,7 @@ function picture(ctx: ConversionContext, data: string, type: string, alt: string
 }
 
 function markdownCell(cell: Cell, ctx: ConversionContext): string {
-  return join(cell.source).replace(/\]\(attachment:([^)]+)\)/g, (whole, name: string) => {
+  return join(cell.source).replace(/\]\(attachment:([^)\]]+)\)/g, (whole, name: string) => {
     const attachment = cell.attachments && Object.hasOwn(cell.attachments, name)
       ? cell.attachments[name]
       : undefined;

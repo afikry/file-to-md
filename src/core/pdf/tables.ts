@@ -1,6 +1,7 @@
 /** Tables, ruled or not, turned into Markdown. */
 import { escapeText, mdTable } from '../markdown';
 import type { Box, Line, Piece } from './model';
+import { joinWrapped } from './text';
 
 export interface Cell {
   readonly text: string;
@@ -55,11 +56,60 @@ export function gridOf(rows: readonly (readonly Cell[])[]): string | null {
   return mdTable(grid.map((r) => r.map((c) => escapeText(c, false))));
 }
 
-function cellsOfRow(pieces: Piece[]): Cell[] {
+interface Rule {
+  /** y of a horizontal rule, x of a vertical one. */
+  readonly at: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+interface Rules {
+  readonly across: Rule[];
+  readonly down: Rule[];
+}
+
+/** Drawn lines and rectangle edges. */
+function rulesOf(paths: readonly Box[]): Rules {
+  const across: Rule[] = [];
+  const down: Rule[] = [];
+  for (const [x0, y0, x1, y1] of paths) {
+    const flat = y1 - y0 <= 2;
+    const thin = x1 - x0 <= 2;
+    if (!thin) for (const at of flat ? [y0] : [y0, y1]) across.push({ at, from: x0, to: x1 });
+    if (!flat) for (const at of thin ? [x0] : [x0, x1]) down.push({ at, from: y0, to: y1 });
+  }
+  return { across, down };
+}
+
+/** Heights of the rules that cross most of a table's inside, top first. */
+function rowBreaks(across: readonly Rule[], r: Box): number[] {
+  const levels: Rule[][] = [];
+  const inside = across.filter((l) => l.at > r[1] + 3 && l.at < r[3] - 3).sort((a, b) => b.at - a.at);
+  for (const rule of inside) {
+    const level = levels.at(-1);
+    if (level && (level[0]?.at ?? 0) - rule.at < 2) level.push(rule);
+    else levels.push([rule]);
+  }
+  return levels
+    .filter((level) => {
+      let covered = 0;
+      let end = r[0];
+      for (const { from, to } of level.sort((a, b) => a.from - b.from)) {
+        covered += Math.max(0, Math.min(to, r[2]) - Math.max(from, end));
+        end = Math.max(end, to);
+      }
+      return covered >= (r[2] - r[0]) * 0.8;
+    })
+    .map((level) => level[0]?.at ?? 0);
+}
+
+function cellsOfRow(pieces: Piece[], down: readonly Rule[]): Cell[] {
   const cells: { text: string; x: number; x1: number }[] = [];
   for (const p of pieces.sort((a, b) => a.x - b.x)) {
     const last = cells.at(-1);
-    if (last && p.x - last.x1 < p.size * 1.1) {
+    const ruled = (end: number) =>
+      down.some((l) => l.at >= end - 1 && l.at <= p.x + 1 && p.y >= l.from - 2 && p.y <= l.to + 2);
+    if (last && p.x - last.x1 < p.size * 1.1 && !ruled(last.x1)) {
       last.text += (p.x - last.x1 > p.size * 0.12 ? ' ' : '') + p.text;
       last.x1 = Math.max(last.x1, p.x + p.width);
     } else cells.push({ text: p.text, x: p.x, x1: p.x + p.width });
@@ -67,19 +117,63 @@ function cellsOfRow(pieces: Piece[]): Cell[] {
   return cells;
 }
 
-/** Reads the text inside a ruled area as a table. */
-export function regionTable(pieces: readonly Piece[], r: Box): string | null {
-  const inside = pieces
-    .filter((p) => p.text.trim())
-    .filter((p) => p.x >= r[0] - 3 && p.x <= r[2] + 3 && p.y >= r[1] - 3 && p.y <= r[3] + 3)
-    .sort((a, b) => b.y - a.y);
-  const rows: { y: number; pieces: Piece[] }[] = [];
-  for (const p of inside) {
+interface Baseline {
+  readonly y: number;
+  readonly pieces: Piece[];
+}
+
+/** Groups pieces, given top first, by baseline. */
+function baselines(pieces: readonly Piece[]): Baseline[] {
+  const rows: Baseline[] = [];
+  for (const p of pieces) {
     const row = rows.at(-1);
     if (row && row.y - p.y < p.size * 0.5) row.pieces.push(p);
     else rows.push({ y: p.y, pieces: [p] });
   }
-  return rows.length < 2 ? null : gridOf(rows.map((row) => cellsOfRow(row.pieces)));
+  return rows;
+}
+
+/**
+ * Whether the lines between two rules are separate rows, as where only some rules
+ * are drawn: they fill every column and none starts like a continued sentence.
+ */
+function areRows(lines: readonly (readonly Cell[])[], columns: readonly Span[]): boolean {
+  const rows = lines.slice(1).filter(
+    (cells) =>
+      new Set(cells.map((c) => columnIndex(columns, c))).size === columns.length &&
+      !cells.some((c) => /^\p{Ll}/u.test(c.text.trim())),
+  ).length;
+  return rows === lines.length - 1 || (lines.length >= 4 && rows > (lines.length - 1) / 2);
+}
+
+/** Joins the wrapped lines of one table row, column by column. */
+function mergeLines(lines: readonly (readonly Cell[])[], columns: readonly Span[]): Cell[] {
+  const texts = columns.map(() => '');
+  for (const cell of lines.flat()) {
+    const i = columnIndex(columns, cell);
+    const text = cell.text.trim();
+    texts[i] = texts[i] ? joinWrapped(texts[i], text) : text;
+  }
+  return columns.flatMap(({ a, b }, i) => (texts[i] ? [{ text: texts[i], x: a, x1: b }] : []));
+}
+
+/** Reads the text inside a ruled area as a table. */
+export function regionTable(pieces: readonly Piece[], r: Box, paths: readonly Box[] = []): string | null {
+  const inside = pieces
+    .filter((p) => p.text.trim())
+    .filter((p) => p.x >= r[0] - 3 && p.x <= r[2] + 3 && p.y >= r[1] - 3 && p.y <= r[3] + 3)
+    .sort((a, b) => b.y - a.y);
+  const { across, down } = rulesOf(paths);
+  const breaks = rowBreaks(across, r);
+  const bandOf = (y: number) => breaks.filter((at) => at > y).length;
+  const bands: Cell[][][] = Array.from({ length: breaks.length + 1 }, () => []);
+  for (const line of baselines(inside)) bands[bandOf(line.y)]?.push(cellsOfRow(line.pieces, down));
+  const columns = columnsOf(bands.flat());
+  const rows = bands.flatMap((lines) => {
+    if (!lines.length) return [];
+    return !breaks.length || areRows(lines, columns) ? lines : [mergeLines(lines, columns)];
+  });
+  return rows.length < 2 ? null : gridOf(rows);
 }
 
 export interface TableRun {

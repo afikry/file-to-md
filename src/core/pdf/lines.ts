@@ -1,5 +1,5 @@
 /** Builds rows, segments and lines from placed text. Never depends on stream order. */
-import { REF, type Line, type Piece, type Segment } from './model';
+import { REF, SUP, type Line, type Piece, type Segment } from './model';
 
 interface Row {
   readonly y: number;
@@ -22,7 +22,8 @@ export function toRows(pieces: readonly Piece[]): Row[] {
     for (let k = key - reach; k <= key + reach; k++) {
       for (const row of buckets.get(k) ?? []) {
         const dy = Math.abs(row.y - piece.y);
-        const limit = Math.max(row.size, piece.size) * 0.5;
+        // Superscripts may be raised by a little more than half their line.
+        const limit = Math.max(row.size, piece.size) * (piece.size < row.size * 0.85 ? 0.55 : 0.5);
         if (dy < limit && (!best || dy < Math.abs(best.y - piece.y))) best = row;
       }
     }
@@ -96,14 +97,19 @@ function weightedSize(pieces: readonly Piece[]): number {
   return total / Math.max(1, chars);
 }
 
-const refs = (raw: string): string =>
-  raw.split(/[,\s]+/).filter(Boolean).map((id) => `${REF}${id}${REF}`).join('');
+/** Ends with a unit of length, so a raised 2 or 3 after it is an exponent. */
+const UNIT = /(?:(?:^|[\s\d/(·×])(?:[µμn]m|mm|cm|dm|km|m|ft|yd|mi)|\d\s?in|\/s)$/;
+
+function refs(raw: string, before: string): string {
+  const mark = /^[23]$/.test(raw) && UNIT.test(before) ? SUP : REF;
+  return raw.split(/[,\s]+/).filter(Boolean).map((id) => `${mark}${id}${mark}`).join('');
+}
 
 function toSegment(chunk: Chunk, row: number): Segment {
   const size = weightedSize(chunk.pieces);
   const main = chunk.pieces.filter((p) => p.size >= size * 0.85);
   const y = (main[0] ?? chunk.pieces[0])?.y ?? 0;
-  const raised = (p: Piece) => p.size < size * 0.82 && p.y - y > size * 0.12 && REF_TEXT.test(p.text.trim());
+  const raised = (p: Piece) => p.size < size * 0.85 && p.y - y > size * 0.12 && REF_TEXT.test(p.text.trim());
   const rtl = chunk.pieces.filter((p) => p.rtl).length * 2 > chunk.pieces.length;
   const ordered = rtl ? [...chunk.pieces].reverse() : chunk.pieces;
   let text = '';
@@ -115,7 +121,7 @@ function toSegment(chunk: Chunk, row: number): Segment {
       note = p.text.trim();
       continue;
     }
-    const part = sup ? refs(p.text.trim()) : p.text;
+    const part = sup ? refs(p.text.trim(), text) : p.text;
     const gap = previous
       ? rtl
         ? previous.x - (p.x + p.width)

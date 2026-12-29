@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DoneFile, PictureMode } from '../../core/types';
 import { buildZip, exportMarkdown } from '../lib/core';
 import { copyText, downloadBlob } from '../lib/download';
@@ -11,10 +11,14 @@ interface Props {
 
 export function ExportActions({ file, mode, onToast }: Props) {
   const [working, setWorking] = useState(false);
+  // Not the disabled attribute: that would drop focus from the pressed button.
+  const busy = useRef(false);
   const { base, markdown } = file;
   const { assets } = file.result;
 
   const guard = async (failure: string, task: () => Promise<void>) => {
+    if (busy.current) return;
+    busy.current = true;
     setWorking(true);
     try {
       await task();
@@ -22,6 +26,7 @@ export function ExportActions({ file, mode, onToast }: Props) {
       console.error(error);
       onToast(failure);
     } finally {
+      busy.current = false;
       setWorking(false);
     }
   };
@@ -51,13 +56,13 @@ export function ExportActions({ file, mode, onToast }: Props) {
 
   return (
     <div className="actions">
-      <button type="button" className="btn" onClick={copy} disabled={working}>
+      <button type="button" className="btn" onClick={copy} aria-disabled={working}>
         Copy
       </button>
-      <button type="button" className="btn" onClick={downloadMd} disabled={working}>
+      <button type="button" className="btn" onClick={downloadMd} aria-disabled={working}>
         Download .md
       </button>
-      <button type="button" className="btn primary" onClick={downloadZip} disabled={working}>
+      <button type="button" className="btn primary" onClick={downloadZip} aria-disabled={working}>
         Download .zip
       </button>
     </div>

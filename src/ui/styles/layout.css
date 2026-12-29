@@ -19,9 +19,9 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.topbar h1 { font-size: 17px; letter-spacing: -0.01em; }
-.pill { margin-left: auto; font-size: 13px; color: var(--mute); }
-.theme { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); }
+.topbar h1 { font-size: 1.0625rem; letter-spacing: -0.01em; }
+.pill { margin-left: auto; font-size: 0.8125rem; color: var(--mute); }
+.theme { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--mute); }
 .theme select {
   min-height: var(--target);
   padding: 0 8px;
@@ -62,9 +62,9 @@
 }
 .drop:hover, .drop.over { background: color-mix(in srgb, var(--acc) 18%, var(--card)); }
 .drop.over { border-style: solid; }
-.drop h2 { font-size: 21px; letter-spacing: -0.01em; }
-.drop .btn { min-height: 44px; padding: 0 22px; font-size: 15px; }
-.drop-formats { font-size: 13px; color: var(--mute); max-width: 48ch; }
+.drop h2 { font-size: 1.3125rem; letter-spacing: -0.01em; }
+.drop .btn { min-height: 44px; padding: 0 22px; font-size: 0.9375rem; }
+.drop-formats { font-size: 0.8125rem; color: var(--mute); max-width: 48ch; }
 .drop-icon { width: 60px; height: 60px; }
 .drop-icon .sheet { fill: var(--card); stroke: var(--acc); stroke-width: 2.5; }
 .drop-icon .lines { stroke: var(--acc); stroke-width: 2.5; stroke-linecap: round; opacity: 0.55; }
@@ -78,14 +78,14 @@
 }
 
 .addbar { display: flex; align-items: center; gap: 12px; padding: 8px; }
-.addbar p { flex: 1; font-size: 13px; color: var(--mute); }
+.addbar p { flex: 1; font-size: 0.8125rem; color: var(--mute); }
 .settings { display: grid; gap: 14px; padding: 16px 20px; }
 .compact .settings {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
 .compact .settings .hint { grid-column: 1 / -1; }
-.hint { font-size: 13px; color: var(--mute); }
+.hint { font-size: 0.8125rem; color: var(--mute); }
 
 .workspace {
   display: grid;
@@ -101,7 +101,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px 16px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--mute);
 }
 
@@ -114,7 +114,7 @@
     align-items: stretch;
     grid-template-rows: minmax(0, 1fr);
   }
-  .compact .output { overflow: hidden; }
+  .compact .output { min-height: 0; overflow: hidden; }
   .compact .panel, .compact .output > .panel-message { flex: 1; min-height: 0; overflow: auto; }
   .compact .panel-source { overflow: hidden; }
 }

@@ -13,14 +13,31 @@
     <meta property="og:title" content="File to Markdown" />
     <meta property="og:description" content="Turn PDF, Word, PowerPoint, Excel and more into clean Markdown, privately in your browser." />
     <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "File to Markdown",
+        "description": "Convert PDF, Word, PowerPoint, Excel, EPUB, HTML, e-mail, notebooks and images to clean Markdown in your browser. Free, works offline, and your files are never uploaded.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Any",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   </head>
   <body>
+    <!-- For readers without JavaScript; the app replaces it. -->
+    <div id="root">
+      <main class="static-intro">
+        <h1>File to Markdown</h1>
+        <p>Convert PDF, Word, PowerPoint, Excel, CSV, EPUB, HTML, e-mail, notebooks, images and ZIP files to Markdown. Files are converted on your device and never uploaded.</p>
+      </main>
+    </div>
     <noscript>
-      <p>File to Markdown needs JavaScript to read and convert your files in the browser. Please turn JavaScript on and reload.</p>
+      <p class="static-intro">File to Markdown needs JavaScript to read and convert your files in the browser. Please turn JavaScript on and reload.</p>
     </noscript>
-    <div id="root"></div>
     <script type="module" src="/src/ui/main.tsx"></script>
   </body>
 </html>

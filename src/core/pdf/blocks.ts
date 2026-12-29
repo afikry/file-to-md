@@ -9,6 +9,8 @@ export interface Style {
   readonly levels: HeadingLevels;
   /** Lines below this height may be footnote definitions. */
   readonly noteZone: number;
+  /** Hyphenated words of the whole document. */
+  readonly hyphenated?: ReadonlySet<string>;
 }
 
 interface Paragraph {
@@ -27,6 +29,7 @@ interface State {
   readonly out: Block[];
   readonly refs: ReadonlySet<string>;
   readonly lead: number;
+  readonly hyphenated: ReadonlySet<string> | undefined;
   open: Paragraph | null;
   note: { block: Block; size: number; y: number } | null;
   heading: { block: Block; y: number } | null;
@@ -83,7 +86,7 @@ function footnote(line: Line, state: State, style: Style): boolean {
   let id = line.note;
   let text = line.text;
   if (!id && small && line.y < style.noteZone) {
-    const match = /^(\d{1,3})[.)]?\s+(.+)$/.exec(text);
+    const match = /^(\d{1,3})(?:[.)]?\s+|(?=\p{Lu}))(.+)$/u.exec(text);
     if (match?.[1] && state.refs.has(match[1])) [id, text] = [match[1], match[2] ?? ''];
   }
   if (id && small) {
@@ -97,7 +100,7 @@ function footnote(line: Line, state: State, style: Style): boolean {
   if (!note || Math.abs(line.size - note.size) >= 0.6) return false;
   const step = note.y - line.y;
   if (step <= 0 || step > note.size * 2) return false;
-  note.block.text = joinWrapped(note.block.text, line.text);
+  note.block.text = joinWrapped(note.block.text, line.text, state.hyphenated);
   note.y = line.y;
   return true;
 }
@@ -108,7 +111,7 @@ function addHeading(line: Line, level: number, text: string, state: State): void
   state.open = null;
   state.note = null;
   if (wraps) {
-    prev.block.text = joinWrapped(prev.block.text, text);
+    prev.block.text = joinWrapped(prev.block.text, text, state.hyphenated);
     prev.y = line.y;
     return;
   }
@@ -155,20 +158,23 @@ function continues(open: Paragraph, line: Line, lead: number): boolean {
   return !(open.count >= 2 && short && /[.!?:"”。！？]$/.test(open.block.text));
 }
 
-function addText(line: Line, state: State): void {
-  const text = line.note ? `${REF}${line.note}${REF}${line.text}` : line.text;
-  const bullet = BULLET.exec(text);
-  if (bullet || ORDERED.test(text)) {
-    const item = bullet ? `- ${bullet[1]}` : text.replace(/^\((\d+)\)/, '$1.');
-    startParagraph(line, 'li', item, state);
-    return;
-  }
+const DASH = /^[–—-]\s/;
+
+/** A dash that carries a sentence over to the next line, not one that opens a list. */
+function isRunOnDash(line: Line, next: Line | undefined, state: State): boolean {
   const open = state.open;
-  if (!open || !continues(open, line, state.lead)) {
-    startParagraph(line, 'p', text, state);
-    return;
-  }
-  open.block.text = joinWrapped(open.block.text, text);
+  if (!open || !DASH.test(line.text) || /[.!?:;]$/.test(open.block.text)) return false;
+  const gap = open.y - line.y;
+  if (gap <= 0 || gap > state.lead * 1.15 || Math.abs(line.size - open.size) >= 0.6) return false;
+  // Another dash line right below, at the same indent, means a list.
+  if (next && DASH.test(next.text) && Math.abs(next.x0 - line.x0) < 2) return false;
+  if (open.block.kind === 'li') return line.x0 > open.left + 2;
+  const indented = open.count === 1 && open.lastLeft > line.x0 && open.lastLeft - line.x0 < line.size * 4;
+  return Math.abs(line.x0 - open.lastLeft) < 2 || indented;
+}
+
+function append(open: Paragraph, line: Line, text: string, state: State): void {
+  open.block.text = joinWrapped(open.block.text, text, state.hyphenated);
   open.y = line.y;
   open.lastLeft = line.x0;
   open.right = Math.max(open.right, line.x1);
@@ -176,12 +182,29 @@ function addText(line: Line, state: State): void {
   open.count++;
 }
 
+function addText(line: Line, next: Line | undefined, state: State): void {
+  const text = line.note ? `${REF}${line.note}${REF}${line.text}` : line.text;
+  const open = state.open;
+  if (open && isRunOnDash(line, next, state)) {
+    append(open, line, text, state);
+    return;
+  }
+  const bullet = BULLET.exec(text);
+  if (bullet || ORDERED.test(text)) {
+    const item = bullet ? `- ${bullet[1]}` : text.replace(/^\((\d+)\)/, '$1.');
+    startParagraph(line, 'li', item, state);
+    return;
+  }
+  if (!open || !continues(open, line, state.lead)) startParagraph(line, 'p', text, state);
+  else append(open, line, text, state);
+}
+
 function addLine(line: Line, next: Line | undefined, state: State, style: Style): void {
   if (footnote(line, state, style)) return;
   state.note = null;
   if (isHeading(line, style.body)) addHeading(line, style.levels.of(line.size), line.text, state);
   else if (isBoldHeading(line, next, state)) addHeading(line, style.levels.sub, line.text, state);
-  else addText(line, state);
+  else addText(line, next, state);
 }
 
 const CAPTION = /^(Figure|Fig\.|Table|Exhibit|Chart|Source)\s*\d*[.:]/i;
@@ -194,7 +217,8 @@ export function buildBlocks(flow: readonly FlowItem[], style: Style): Block[] {
     for (const part of item.line.text.split(REF).filter((_, i) => i % 2)) refs.add(part);
   }
   const lead = leading(items, style.body);
-  const state: State = { out: [], refs, lead, open: null, note: null, heading: null };
+  const { hyphenated } = style;
+  const state: State = { out: [], refs, lead, hyphenated, open: null, note: null, heading: null };
   items.forEach((item, i) => {
     if (item.kind !== 'line') {
       close(state);

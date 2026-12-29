@@ -1,5 +1,5 @@
 /** Per-run state shared by converters: assets, notes, progress and cancellation. */
-import { cleanAlt, slug, stem } from './text';
+import { cleanAlt, mimeType, slug, stem } from './text';
 import { EXT_OF } from './formats';
 import { scopeFootnotes, tidy, normalizeNewlines } from './markdown';
 import { createBudget } from './zip';
@@ -34,9 +34,14 @@ export function createAssetStore(base: string): AssetStore {
   return {
     base,
     list,
-    add(blob, init = {}) {
+    add(source, init = {}) {
       const n = list.length + 1;
-      const wanted = (init.ext || EXT_OF.get(blob.type) || 'bin').toLowerCase();
+      const type = mimeType(source.type);
+      const blob = type === source.type ? source : source.slice(0, source.size, type);
+      // SVG is always named as SVG, so that it is always cleaned.
+      const wanted = (
+        type === 'image/svg+xml' ? 'svg' : init.ext || EXT_OF.get(type) || 'bin'
+      ).toLowerCase();
       const ext = /^[a-z0-9]{1,8}$/.test(wanted) ? wanted.replace('jpeg', 'jpg') : 'bin';
       const asset: Asset = {
         name: `${base}-${String(n).padStart(2, '0')}.${ext}`,

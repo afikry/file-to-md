@@ -4,7 +4,7 @@ import { loadTurndown } from './libs';
 import { encodeUrl, escapeText, fence, link, mdTable } from './markdown';
 import { rethrowIfAborted, yieldToUi } from './context';
 import { cleanAlt, dataBlob } from './text';
-import type { ConversionContext } from './types';
+import type { Asset, ConversionContext } from './types';
 
 export type ResolveResource = (src: string) => Promise<Blob | null>;
 
@@ -12,7 +12,13 @@ export interface HtmlOptions {
   readonly resolve?: ResolveResource;
   /** Numbers footnotes; share one across the parts of a book. */
   readonly counter?: { notes: number };
+  /** Share to store a picture once when the same Blob is resolved again. */
+  readonly pictures?: Map<Blob, Asset>;
 }
+
+const MAX_TABLE_ROWS = 10_000;
+const MAX_TABLE_COLUMNS = 1000;
+const MAX_TABLE_CELLS = 500_000;
 
 const BLOCKS = new Set(
   'BODY P DIV LI UL OL BLOCKQUOTE SECTION ARTICLE ASIDE MAIN HEADER FOOTER NAV FIGURE FIGCAPTION DT DD DL CENTER FORM H1 H2 H3 H4 H5 H6 TABLE TD TH'.split(
@@ -78,7 +84,8 @@ function extractNotes(body: HTMLElement, counter: { notes: number }): Note[] {
   for (const a of Array.from(body.querySelectorAll('a[href]')).filter(isNoteRef)) {
     const key = noteKey(a.getAttribute('href') ?? '');
     const target = byId.get(key);
-    if (!target) continue;
+    // Text inside code was not escaped, so it must not be moved out of it.
+    if (!target || target.parentElement?.closest('pre, code, svg')) continue;
     let id = ids.get(key);
     if (!id) {
       id = String(++counter.notes);
@@ -149,7 +156,7 @@ async function loadImage(src: string, resolve?: ResolveResource): Promise<Blob |
 async function extractImages(
   body: HTMLElement,
   ctx: ConversionContext,
-  resolve: ResolveResource | undefined,
+  { resolve, pictures }: HtmlOptions,
 ): Promise<void> {
   const doc = body.ownerDocument;
   const stored = new Set<Element>();
@@ -165,7 +172,8 @@ async function extractImages(
       rethrowIfAborted(ctx);
     }
     if (blob) {
-      const asset = ctx.assets.add(blob, { alt });
+      const asset = pictures?.get(blob) ?? ctx.assets.add(blob, { alt });
+      pictures?.set(blob, asset);
       img.setAttribute('src', `images/${asset.name}`);
       img.setAttribute('alt', asset.alt);
       await yieldToUi();
@@ -176,8 +184,38 @@ async function extractImages(
   }
 }
 
+function isHidden(el: HTMLElement): boolean {
+  const display = el.style?.display;
+  if (display) return display === 'none';
+  const hidden = el.getAttribute('hidden');
+  return hidden !== null && hidden.toLowerCase() !== 'until-found';
+}
+
+/** Removes what a browser would not show, such as e-mail preheaders. Footnotes stay. */
+function dropHidden(body: HTMLElement): void {
+  const notes = new Set(
+    Array.from(body.querySelectorAll('a[href]'))
+      .filter(isNoteRef)
+      .map((a) => noteKey(a.getAttribute('href') ?? '')),
+  );
+  const find = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll<HTMLElement>('[hidden], [style]')).filter(
+      (el) =>
+        !el.closest('svg') &&
+        isHidden(el) &&
+        !notes.has(el.id) &&
+        !Array.from(el.querySelectorAll('[id]')).some((inner) => notes.has(inner.id)),
+    );
+  const hidden = find(body);
+  if (!hidden.length) return;
+  // A page that hides everything until its script runs is kept whole.
+  const rest = body.cloneNode(true) as HTMLElement;
+  find(rest).forEach((el) => el.remove());
+  if (rest.textContent?.trim() || rest.querySelector('img, svg')) hidden.forEach((el) => el.remove());
+}
+
 const CAPTION = (content: string) => {
-  const text = content.trim().replace(/^\*+|\*+$/g, '');
+  const text = content.trim().replace(/^\*+|(?<!\*)\*+$/g, '');
   return text ? `\n\n*${text}*\n\n` : '';
 };
 
@@ -193,7 +231,7 @@ const listItem: TurndownService.Rule = {
     }
     const body = content
       .replace(/^\n+/, '')
-      .replace(/\n+$/, '\n')
+      .replace(/(?<!\n)\n+$/, '\n')
       .replace(/\n(?=.)/g, `\n${' '.repeat(marker.length)}`);
     return marker + body + (el.nextSibling && !body.endsWith('\n') ? '\n' : '');
   },
@@ -207,8 +245,22 @@ function addSharedRules(service: TurndownService): void {
     filter: 'a',
     replacement(content, node) {
       const href = (node as Element).getAttribute('href') ?? '';
-      if (/^(https?:|mailto:)/i.test(href)) return link(content, href);
+      if (/^(https?:|mailto:)/i.test(href)) {
+        // A link cannot span blocks, so it follows them instead.
+        if (!/\n\s*\n/.test(content)) return link(content, href);
+        return content.trim() ? `${content}\n\n${link('Link', href)}\n\n` : content;
+      }
       return content.replace(/^\s*[↑^]\s*$/, '');
+    },
+  });
+  service.addRule('supSub', {
+    filter: ['sup', 'sub'],
+    replacement(content, node) {
+      const el = node as Element;
+      const plain = !content.trim() || content.includes('\n') || content.includes('[^');
+      if (plain || el.closest('pre, code')) return content;
+      const tag = el.nodeName.toLowerCase();
+      return `<${tag}>${content}</${tag}>`;
     },
   });
   service.addRule('img', {
@@ -232,15 +284,27 @@ function addSharedRules(service: TurndownService): void {
 }
 
 /** Cells covered by a row or column span are left empty so columns stay aligned. */
-function tableMarkdown(table: HTMLTableElement, cells: TurndownService): string {
+function tableMarkdown(
+  table: HTMLTableElement,
+  cells: TurndownService,
+  note: (message: string) => void,
+): string {
   const grid: string[][] = [];
-  const rows = Array.from(table.rows);
+  const all = Array.from(table.rows);
+  const rows = all.slice(0, MAX_TABLE_ROWS);
+  // Spans multiply cells, so the whole grid is bounded, not just each span.
+  const columns = Math.min(MAX_TABLE_COLUMNS, Math.floor(MAX_TABLE_CELLS / (rows.length || 1)));
+  let dropped = all.length > rows.length;
   rows.forEach((row, r) => {
     const line = (grid[r] ??= []);
     let c = 0;
     for (const cell of Array.from(row.cells)) {
       while (line[c] !== undefined) c++;
-      const width = Math.min(Math.max(cell.colSpan || 1, 1), 50);
+      if (c >= columns) {
+        dropped = true;
+        break;
+      }
+      const width = Math.min(Math.max(cell.colSpan || 1, 1), 50, columns - c);
       const height = Math.min(Math.max(cell.rowSpan || 1, 1), rows.length - r);
       const text = cells.turndown(cell).trim().replace(/\n+/g, '<br>');
       for (let y = 0; y < height; y++) {
@@ -250,12 +314,14 @@ function tableMarkdown(table: HTMLTableElement, cells: TurndownService): string 
       c += width;
     }
   });
+  if (dropped) note('Part of a very large table was left out.');
   if (!grid.length) return '';
-  if (grid.length === 1 && grid[0]?.length === 1) return (grid[0][0] ?? '').replace(/<br>/g, '\n\n');
-  return mdTable(grid);
+  // A layout table: the newlines are kept, since <br> inside code would become live.
+  const only = grid.length === 1 && grid[0]?.length === 1 ? rows[0]?.cells[0] : undefined;
+  return only ? cells.turndown(only).trim() : mdTable(grid);
 }
 
-async function createServices() {
+async function createServices(note: (message: string) => void) {
   const { TurndownService: Service, gfm } = await loadTurndown();
   const options = {
     headingStyle: 'atx',
@@ -274,7 +340,7 @@ async function createServices() {
   }
   main.addRule('table', {
     filter: 'table',
-    replacement: (_, node) => `\n\n${tableMarkdown(node as HTMLTableElement, cells)}\n\n`,
+    replacement: (_, node) => `\n\n${tableMarkdown(node as HTMLTableElement, cells, note)}\n\n`,
   });
   main.addRule('paragraphCaption', {
     filter: (node) => node.nodeName === 'P' && node.classList.contains('caption'),
@@ -290,17 +356,21 @@ export async function documentToMd(
   ctx: ConversionContext,
   options: HtmlOptions = {},
 ): Promise<string> {
-  const service = await createServices();
+  const service = await createServices(ctx.note);
   rethrowIfAborted(ctx);
+  // Before escaping, which unwraps the spans that may carry the hiding.
+  dropHidden(doc.body);
   escapeTextNodes(doc.body);
   const notes = extractNotes(doc.body, options.counter ?? { notes: 0 });
-  await extractImages(doc.body, ctx, options.resolve);
+  await extractImages(doc.body, ctx, options);
   let md = service.turndown(doc.body);
   const definitions = notes.map(({ id, element }) => {
-    const text = Array.from(element.childNodes)
-      .map((n) => (n.nodeType === 1 ? service.turndown(n as HTMLElement) : (n.textContent ?? '')))
-      .join(' ');
-    const flat = text.replace(/\s*\n+\s*/g, ' ').replace(/\s+/g, ' ');
+    // Turndown ignores the rules for the node it is given, so the note is wrapped.
+    const host = doc.createElement('div');
+    if (element.nodeName === 'LI') host.append(...Array.from(element.childNodes));
+    else host.append(element);
+    const text = service.turndown(host);
+    const flat = text.replace(/\s+/g, ' ');
     return `[^${id}]: ${flat.replace(/^[\s.:)\]\\]+/, '').trim()}`;
   });
   if (definitions.length) md += `\n\n${definitions.join('\n')}`;

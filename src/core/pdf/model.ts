@@ -67,3 +67,5 @@ export interface Block {
 export const REF = '\u0001';
 /** Marks a reference whose id is already unique within the document. */
 export const DOC_REF = '\u0002';
+/** Marks a raised character that is not a footnote reference. */
+export const SUP = '\u0003';

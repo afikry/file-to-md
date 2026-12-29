@@ -7,7 +7,7 @@
   padding: 8px;
   border-bottom: 1px solid var(--line);
 }
-.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--soft); }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 11px; background: var(--soft); }
 .tabs button {
   min-height: var(--target);
   padding: 0 12px;
@@ -15,7 +15,7 @@
   border-radius: 8px;
   background: none;
   color: var(--mute);
-  font: 600 14px var(--sans);
+  font: 600 0.875rem var(--sans);
   cursor: pointer;
 }
 .tabs button[aria-selected='true'] {
@@ -34,7 +34,7 @@
   padding: 6px 16px;
   min-height: 46px;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--mute);
   font-variant-numeric: tabular-nums;
 }
@@ -45,7 +45,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .stats-again { margin-left: auto; }
 .notes {
@@ -56,12 +56,12 @@
   padding: 8px 16px 8px 32px;
   border-bottom: 1px solid var(--line);
   background: var(--soft);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .panel:focus-visible, .notes:focus-visible { outline-offset: -3px; }
 .panel-message { padding: 56px 24px; text-align: center; color: var(--mute); }
-.panel-message h3 { margin-bottom: 6px; font-size: 18px; color: var(--bad); }
+.panel-message h3 { margin-bottom: 6px; font-size: 1.125rem; color: var(--bad); }
 .panel-message p { margin-bottom: 14px; overflow-wrap: anywhere; }
 .panel-message progress { max-width: 320px; margin: 0 auto; }
 
@@ -75,7 +75,7 @@
   border-radius: 0 0 12px 12px;
   background: var(--card);
   color: var(--ink);
-  font: 13px/1.65 var(--mono);
+  font: 0.8125rem/1.65 var(--mono);
   resize: vertical;
 }
 .source:focus-visible { outline-offset: -3px; }
@@ -88,13 +88,13 @@
   margin: 0;
   padding: 22px clamp(14px, 3vw, 36px) 40px;
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .md h1, .md h2, .md h3, .md h4 { line-height: 1.25; margin: 1.3em 0 0.5em; }
-.md h1 { font-size: 26px; }
-.md h2 { font-size: 21px; }
-.md h3 { font-size: 18px; }
-.md h4 { font-size: 16px; }
+.md h1 { font-size: 1.625rem; }
+.md h2 { font-size: 1.3125rem; }
+.md h3 { font-size: 1.125rem; }
+.md h4 { font-size: 1rem; }
 .md p { margin: 0 0 1em; }
 .md > :first-child { margin-top: 0; }
 .md img {
@@ -104,7 +104,7 @@
   border-radius: 6px;
   background: #fff;
 }
-.md table { display: block; overflow-x: auto; margin: 1em 0; border-collapse: collapse; font-size: 14px; }
+.md table { display: block; overflow-x: auto; margin: 1em 0; border-collapse: collapse; font-size: 0.875rem; }
 .md th, .md td {
   padding: 6px 12px;
   border-bottom: 1px solid var(--line);
@@ -113,12 +113,12 @@
   overflow-wrap: normal;
 }
 .md th { background: var(--soft); }
-.md pre { overflow-x: auto; padding: 12px; border-radius: 8px; background: var(--soft); font-size: 13px; }
+.md pre { overflow-x: auto; padding: 12px; border-radius: 8px; background: var(--soft); font-size: 0.8125rem; }
 .md pre.plain { white-space: pre-wrap; }
 .md code { font-family: var(--mono); font-size: 0.9em; }
 .md blockquote { margin: 1em 0; padding-left: 14px; border-left: 3px solid var(--acc); color: var(--mute); }
 .md a { color: var(--acc); }
-.md .footnotes { font-size: 14px; color: var(--mute); }
+.md .footnotes { font-size: 0.875rem; color: var(--mute); }
 
 .gallery {
   display: grid;
@@ -135,12 +135,12 @@
 }
 .thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #fff; }
 .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.thumb span { padding: 8px; font-size: 12px; color: #4a545e; text-align: center; }
+.thumb span { padding: 8px; font-size: 0.75rem; color: #4a545e; text-align: center; }
 .gallery figcaption {
   display: grid;
   gap: 2px;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--mute);
   overflow-wrap: anywhere;
 }
@@ -148,7 +148,7 @@
 
 @media (max-width: 600px) {
   .tabs { width: 100%; }
-  .tabs button { flex: 1; padding: 0 4px; }
+  .tabs button { flex: 1 0 auto; padding: 0 4px; }
   .actions { width: 100%; }
   .actions .btn { flex: 1 1 auto; padding: 4px 8px; }
 }

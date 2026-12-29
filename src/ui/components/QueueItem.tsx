@@ -1,3 +1,4 @@
+import { memo, useDeferredValue, useMemo } from 'react';
 import type { FileRecord, PictureMode } from '../../core/types';
 import { formatBytes, measureOutput } from '../lib/core';
 
@@ -10,8 +11,14 @@ const STATUS: Record<FileRecord['status'], [string, string]> = {
 };
 
 function Sizes({ file, mode }: { file: FileRecord; mode: PictureMode }) {
-  if (file.status !== 'done') return <span className="size">{formatBytes(file.size)}</span>;
-  const out = measureOutput(file.markdown, file.result.assets, mode);
+  const done = file.status === 'done' ? file : null;
+  const markdown = useDeferredValue(done?.markdown);
+  const assets = done?.result.assets;
+  const out = useMemo(
+    () => (markdown === undefined || !assets ? null : measureOutput(markdown, assets, mode)),
+    [markdown, assets, mode],
+  );
+  if (!out) return <span className="size">{formatBytes(file.size)}</span>;
   return (
     <span className="size">
       {formatBytes(file.size)} → <b>{formatBytes(out.markdownBytes)}</b>
@@ -28,7 +35,8 @@ interface Props {
   onRemove: (file: FileRecord) => void;
 }
 
-export function QueueItem({ file, mode, selected, onSelect, onRemove }: Props) {
+export const QueueItem = memo(function QueueItem(props: Props) {
+  const { file, mode, selected, onSelect, onRemove } = props;
   const [icon, label] = STATUS[file.status];
   const working = file.status === 'working';
   return (
@@ -50,9 +58,6 @@ export function QueueItem({ file, mode, selected, onSelect, onRemove }: Props) {
           </span>
           <Sizes file={file} mode={mode} />
         </span>
-        {working && (
-          <progress max={1} value={file.progress.fraction} aria-label={`Converting ${file.name}`} />
-        )}
       </button>
       <button
         type="button"
@@ -63,6 +68,10 @@ export function QueueItem({ file, mode, selected, onSelect, onRemove }: Props) {
       >
         <span aria-hidden="true">×</span>
       </button>
+      {/* Outside the button: a button's children are not exposed to screen readers. */}
+      {working && (
+        <progress max={1} value={file.progress.fraction} aria-label={`Converting ${file.name}`} />
+      )}
     </li>
   );
-}
+});

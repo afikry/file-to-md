@@ -1,20 +1,31 @@
 /** OpenDocument text and presentations. Spreadsheets go to SheetJS. */
 import { rethrowIfAborted, yieldToUi } from '../context';
-import { emphasize, escapeLineStart, escapeText, link, mdTable } from '../markdown';
+import { emphasize, escapeLineStart, escapeText, fence, link, mdTable } from '../markdown';
 import { odfChartMd } from '../ooxml';
 import { ConversionError, type ConversionContext, type Converter } from '../types';
 import { kids, tag, tags, xml } from '../xml';
 import { openZip, type Archive } from '../zip';
+import { mathmlToLatex } from './math-latex';
 import { readStyles, type Styles } from './odf-styles';
 import { convertSheet } from './sheet';
 
 /** Repeat counts come from the file and are capped before use. */
 const MAX_REPEAT = 50;
+const MAX_CODE_SPACES = 200;
 const MAX_DEPTH = 40;
+const MAX_LIST_LEVEL = 9;
+const MAX_ROWS = 5000;
+const MAX_COLUMNS = 1000;
+/** Shared by all tables of a document, so repeats cannot multiply without end. */
+const MAX_CELLS = 100_000;
+const MAX_REPEATED_CHARS = 1_000_000;
+const CODE_STYLE = /^(Preformatted|Source)(_20_| )(Text|Code)$/;
 
 interface Block {
   readonly md: string;
   readonly list?: boolean;
+  /** A line of a code block; neighbours share one fence. */
+  readonly code?: string;
 }
 
 interface Doc {
@@ -22,10 +33,40 @@ interface Doc {
   readonly ctx: ConversionContext;
   readonly styles: Styles;
   readonly notes: string[];
+  /** Markdown of equation objects, by their frame. */
+  readonly math: ReadonlyMap<Element, string>;
+  readonly left: { cells: number; chars: number };
 }
 
-const repeat = (el: Element, name: string) =>
-  Math.min(MAX_REPEAT, Math.max(1, Number(el.getAttribute(name)) || 1));
+const repeat = (el: Element, name: string, max = MAX_REPEAT) =>
+  Math.min(max, Math.max(1, Math.floor(Number(el.getAttribute(name)) || 1)));
+
+async function readMath(parsed: Document, zip: Archive, ctx: ConversionContext) {
+  const out = new Map<Element, string>();
+  for (const object of tags(parsed, 'object')) {
+    const frame = object.parentElement;
+    const path = object.getAttribute('xlink:href')?.replace(/^\.\//, '').replace(/\/$/, '');
+    if (!frame || !path) continue;
+    const source = await zip.text(`${path}/content.xml`);
+    const math = source ? tag(xml(source), 'math') : undefined;
+    if (!math) continue;
+    const annotation = tag(math, 'annotation');
+    const text = annotation?.textContent?.replace(/\s+/g, ' ').trim();
+    const mark = math.getAttribute('display') === 'block' ? '$$' : '$';
+    if (text && /tex/i.test(annotation?.getAttribute('encoding') ?? '')) {
+      out.set(frame, `${mark}${text}${mark}`);
+      continue;
+    }
+    const latex = mathmlToLatex(math).replace(/\s+/g, ' ').trim();
+    if (latex) out.set(frame, `${mark}${latex}${mark}`);
+    else {
+      // StarMath source without any MathML to read.
+      if (text) out.set(frame, escapeText(text, false));
+      ctx.note('Some equations could not be converted.');
+    }
+  }
+  return out;
+}
 
 const SKIPPED = new Set(['frame', 'annotation', 'page-number', 'notes', 'note-citation']);
 
@@ -56,7 +97,10 @@ function inline(el: Element, doc: Doc, depth = 0): string {
     const name = child.localName;
     if (name === 's') plain += ' '.repeat(repeat(child, 'text:c'));
     else if (name === 'tab') plain += ' ';
-    else if (!SKIPPED.has(name)) {
+    else if (doc.math.has(child)) {
+      flush();
+      out += doc.math.get(child);
+    } else if (!SKIPPED.has(name)) {
       flush();
       if (name === 'line-break') out += '  \n';
       else if (name === 'note') out += footnote(child, doc);
@@ -93,6 +137,8 @@ async function picture(frame: Element, href: string, fallback: string, doc: Doc)
 
 /** A frame holds a chart object, a text box, a table or a picture. */
 async function frame(el: Element, doc: Doc, caption: string, depth: number): Promise<Block[]> {
+  const equation = doc.math.get(el);
+  if (equation) return [{ md: equation }];
   const object = kids(el, 'object')[0]?.getAttribute('xlink:href')?.replace(/^\.\//, '');
   if (object) {
     const source = await doc.zip.text(`${object}/content.xml`);
@@ -114,7 +160,7 @@ async function framesIn(el: Element, doc: Doc, depth: number): Promise<Block[]> 
   const out: Block[] = [];
   for (const f of tags(el, 'frame')) {
     // Frames nested inside another frame are handled by that frame.
-    if (f.parentElement?.closest('frame')) continue;
+    if (f.parentElement?.closest('frame') || doc.math.has(f)) continue;
     out.push(...(await frame(f, doc, caption, depth)));
   }
   return out;
@@ -132,27 +178,44 @@ function tableRows(el: Element, depth = 0): Element[] {
 function rowCells(row: Element, doc: Doc): string[] {
   const out: string[] = [];
   for (const cell of kids(row)) {
-    if (!/^(covered-)?table-cell$/.test(cell.localName) || out.length > 1000) continue;
+    if (!/^(covered-)?table-cell$/.test(cell.localName) || out.length >= MAX_COLUMNS) continue;
     const text = tags(cell, 'p').map((p) => inline(p, doc)).join('<br>');
-    for (let i = repeat(cell, 'table:number-columns-repeated'); i > 0; i--) out.push(text);
+    out.push(text);
+    for (let i = repeat(cell, 'table:number-columns-repeated'); i > 1; i--) {
+      if (out.length >= MAX_COLUMNS || doc.left.chars < text.length) break;
+      doc.left.chars -= text.length;
+      out.push(text);
+    }
   }
+  while (out.length && !out.at(-1)) out.pop();
   return out;
 }
 
 function tableMd(table: Element, doc: Doc): string {
   const rows: string[][] = [];
-  for (const row of tableRows(table).slice(0, 5000)) {
+  let width = 0;
+  let cut = false;
+  // Every row is padded to the widest one, so the limit counts rows times width.
+  const fits = (next: number) => (rows.length + 1) * Math.max(width, next) <= doc.left.cells;
+  const source = tableRows(table);
+  for (const row of source.slice(0, MAX_ROWS)) {
     const cells = rowCells(row, doc);
-    const times = cells.some(Boolean) ? repeat(row, 'table:number-rows-repeated') : 1;
-    for (let i = 0; i < times; i++) rows.push(cells);
+    const length = cells.reduce((n, c) => n + c.length, 0);
+    const times = length ? repeat(row, 'table:number-rows-repeated') : 1;
+    for (let i = 0; i < times; i++) {
+      if (!fits(cells.length) || (i && doc.left.chars < length)) {
+        cut = true;
+        break;
+      }
+      if (i) doc.left.chars -= length;
+      width = Math.max(width, cells.length);
+      rows.push(cells);
+    }
   }
   while (rows.length && !rows.at(-1)!.some(Boolean)) rows.pop();
-  const width = rows.reduce((max, r) => {
-    let n = r.length;
-    while (n && !r[n - 1]) n--;
-    return Math.max(max, n);
-  }, 0);
-  return width ? mdTable(rows.map((r) => r.slice(0, width))) : '';
+  doc.left.cells -= rows.length * width;
+  if (cut || source.length > MAX_ROWS) doc.ctx.note('A very large table was shortened.');
+  return width && rows.length ? mdTable(rows) : '';
 }
 
 /** `indents` holds the marker widths of the enclosing lists. */
@@ -177,7 +240,8 @@ async function list(
       }
       const text = inline(child, doc).trim();
       if (text) {
-        const pad = ' '.repeat(indents.reduce((a, b) => a + b, 0));
+        const outer = indents.slice(0, MAX_LIST_LEVEL - 1);
+        const pad = ' '.repeat(outer.reduce((a, b) => a + b, 0));
         out.push({ md: `${pad}${ordered ? `${++number}.` : '-'} ${text}`, list: true });
       }
       out.push(...(await framesIn(child, doc, indents.length)));
@@ -186,8 +250,30 @@ async function list(
   return out;
 }
 
+/** The text of a code paragraph exactly as written. */
+function codeText(el: Element, depth = 0): string {
+  let out = '';
+  for (const node of Array.from(el.childNodes)) {
+    if (node.nodeType === 3) out += node.nodeValue ?? '';
+    if (node.nodeType !== 1) continue;
+    const child = node as Element;
+    const name = child.localName;
+    if (name === 's') out += ' '.repeat(repeat(child, 'text:c', MAX_CODE_SPACES));
+    else if (name === 'tab') out += '\t';
+    else if (name === 'line-break') out += '\n';
+    else if (!SKIPPED.has(name) && name !== 'note' && depth < MAX_DEPTH) {
+      out += codeText(child, depth + 1);
+    }
+  }
+  return out;
+}
+
 async function paragraph(el: Element, doc: Doc, depth: number): Promise<Block[]> {
   const style = doc.styles.text(el.getAttribute('text:style-name'));
+  if (el.localName === 'p' && style.names.some((n) => CODE_STYLE.test(n))) {
+    const code = codeText(el);
+    return [{ md: '', code }, ...(await framesIn(el, doc, depth))];
+  }
   const isHeading = el.localName === 'h';
   const isTitle = style.names.includes('Title');
   const text = inline(el, doc).trim();
@@ -216,8 +302,28 @@ async function blocks(el: Element, doc: Doc, depth = 0): Promise<Block[]> {
   return out;
 }
 
+/** Turns each run of code lines into one fenced block. */
+function fenced(items: Block[]): Block[] {
+  const out: Block[] = [];
+  let lines: string[] = [];
+  const end = () => {
+    const code = lines.join('\n');
+    if (code.trim()) out.push({ md: fence(code) });
+    lines = [];
+  };
+  for (const item of items) {
+    if (item.code !== undefined) lines.push(item.code);
+    else if (item.md) {
+      end();
+      out.push(item);
+    }
+  }
+  end();
+  return out;
+}
+
 const join = (items: Block[]) =>
-  items
+  fenced(items)
     .filter((b) => b.md)
     .map((b, i, all) => (i ? (b.list && all[i - 1]!.list ? '\n' : '\n\n') : '') + b.md)
     .join('');
@@ -258,7 +364,9 @@ export const convertOdf: Converter = async (source, ctx) => {
   const parsed = xml(content);
   const shared = await zip.text('styles.xml');
   const styles = readStyles(shared ? [xml(shared), parsed] : [parsed]);
-  const doc: Doc = { zip, ctx, styles, notes: [] };
+  const math = await readMath(parsed, zip, ctx);
+  const left = { cells: MAX_CELLS, chars: MAX_REPEATED_CHARS };
+  const doc: Doc = { zip, ctx, styles, notes: [], math, left };
   const text = tag(parsed, 'body') && kids(tag(parsed, 'body')!, 'text')[0];
   const presentation = tag(parsed, 'presentation');
   let md: string;

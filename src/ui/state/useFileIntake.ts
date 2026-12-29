@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 const carriesFiles = (event: DragEvent) =>
   event.dataTransfer?.types.includes('Files') ?? false;
 
+/** Files arriving behind a modal would change what its question refers to. */
+const dialogOpen = () => document.querySelector('dialog[open]') !== null;
+
 /** Clipboard screenshots all arrive as "image.png"; give each a useful name. */
 function named(file: File, index: number): File {
   if (file.name && file.name !== 'image.png') return file;
@@ -27,10 +30,12 @@ export function useFileIntake(add: (files: File[]) => void): boolean {
       if (!carriesFiles(event)) return;
       event.preventDefault();
       depth++;
-      setOver(true);
+      setOver(!dialogOpen());
     };
     const move = (event: DragEvent) => {
-      if (carriesFiles(event)) event.preventDefault();
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      if (dialogOpen() && event.dataTransfer) event.dataTransfer.dropEffect = 'none';
     };
     const leave = (event: DragEvent) => {
       if (carriesFiles(event) && --depth <= 0) reset();
@@ -40,13 +45,13 @@ export function useFileIntake(add: (files: File[]) => void): boolean {
       event.preventDefault();
       reset();
       const files = Array.from(event.dataTransfer?.files ?? []);
-      if (files.length) add(files);
+      if (files.length && !dialogOpen()) add(files);
     };
     const paste = (event: ClipboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) return;
       const files = Array.from(event.clipboardData?.files ?? []);
-      if (!files.length) return;
+      if (!files.length || dialogOpen()) return;
       event.preventDefault();
       add(files.map(named));
     };

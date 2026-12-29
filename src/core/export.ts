@@ -12,7 +12,7 @@ const DROPPED = '\uE000';
 
 export function stripPictures(markdown: string): string {
   const out = mapProse(markdown, (text) =>
-    text.replace(/!\[([^\]]*)\]\(images\/[^)\s]+\)/g, (_, alt: string) =>
+    text.replace(/!\[([^[\]]*)\]\(images\/[^()\s]+\)/g, (_, alt: string) =>
       alt && !GENERIC_ALT.test(alt) ? `*[Picture: ${alt}]*` : DROPPED,
     ),
   );
@@ -85,7 +85,9 @@ export function measureOutput(
 }
 
 export function countWords(markdown: string): number {
-  const text = markdown.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+  const text = markdown
+    .replace(/!\[[^[\]]*\]\([^()]*\)/g, '')
+    .replace(/<\/?su[bp]>/g, '');
   // Marks and joiners belong to the word in Indic scripts and Persian.
   return text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d]*/gu)?.length ?? 0;
 }

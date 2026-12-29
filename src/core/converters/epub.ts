@@ -2,7 +2,7 @@ import { rethrowIfAborted, yieldToUi } from '../context';
 import { documentToMd } from '../html';
 import { heading } from '../markdown';
 import { decodeText, safeDecodeUri } from '../text';
-import { ConversionError, type Converter } from '../types';
+import { ConversionError, type Asset, type Converter } from '../types';
 import { tag, tags, xml } from '../xml';
 import { openZip, resolvePath, type Archive } from '../zip';
 
@@ -42,7 +42,7 @@ export function parseChapter(source: string): Document {
   );
   const body = tag(strict, 'body');
   if (body && !strict.getElementsByTagName('parsererror').length) return toHtml(body);
-  const closed = source.replace(/<(title|script|style|textarea)\b([^>]*)\/>/gi, '<$1$2></$1>');
+  const closed = source.replace(/<(title|script|style|textarea)\b([^<>]*)\/>/gi, '<$1$2></$1>');
   return new DOMParser().parseFromString(closed.replace(/^<\?xml[^>]*>/, ''), 'text/html');
 }
 
@@ -62,7 +62,8 @@ async function readPackage(zip: Archive) {
   const spine = tags(opf, 'itemref')
     .map((r) => manifest.get(r.getAttribute('idref') ?? ''))
     .filter((p): p is string => !!p);
-  return { spine, title: (tag(opf, 'title')?.textContent ?? '').trim() };
+  // A chapter listed again would only repeat its text.
+  return { spine: [...new Set(spine)], title: (tag(opf, 'title')?.textContent ?? '').trim() };
 }
 
 export const convertEpub: Converter = async (source, ctx) => {
@@ -70,6 +71,13 @@ export const convertEpub: Converter = async (source, ctx) => {
   const { spine, title } = await readPackage(zip);
   const counter = { notes: 0 };
   const chapters: string[] = [];
+  const pictures = new Map<Blob, Asset>();
+  const blobs = new Map<string, Promise<Blob | null>>();
+  const picture = (path: string) => {
+    let blob = blobs.get(path);
+    if (!blob) blobs.set(path, (blob = zip.blob(path)));
+    return blob;
+  };
   for (const [i, path] of spine.entries()) {
     await yieldToUi();
     rethrowIfAborted(ctx);
@@ -79,7 +87,8 @@ export const convertEpub: Converter = async (source, ctx) => {
     const md = (
       await documentToMd(parseChapter(decodeText(data)), ctx, {
         counter,
-        resolve: (src) => zip.blob(resolvePath(path, safeDecodeUri(src))),
+        pictures,
+        resolve: (src) => picture(resolvePath(path, safeDecodeUri(src))),
       })
     ).trim();
     if (md) chapters.push(md);

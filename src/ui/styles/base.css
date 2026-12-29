@@ -28,7 +28,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 15px/1.5 var(--sans);
+  font: 0.9375rem/1.5 var(--sans);
 }
 h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
@@ -46,7 +46,9 @@ h1, h2, h3, p { margin: 0; }
 .skip {
   position: absolute;
   left: 12px;
-  top: -80px;
+  top: 12px;
+  /* By its own height, so large text does not leave part of it showing. */
+  transform: translateY(calc(-100% - 20px));
   z-index: 20;
   padding: 10px 14px;
   border-radius: var(--radius);
@@ -54,7 +56,7 @@ h1, h2, h3, p { margin: 0; }
   color: var(--acc-ink);
   font-weight: 600;
 }
-.skip:focus { top: 12px; }
+.skip:focus { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -63,3 +65,7 @@ h1, h2, h3, p { margin: 0; }
     scroll-behavior: auto !important;
   }
 }
+
+.static-intro { max-width: 40rem; margin: 0 auto; padding: 24px 16px; }
+/* With scripting the app replaces this at once; hiding it avoids a flash. */
+@media (scripting: enabled) { .static-intro { visibility: hidden; } }

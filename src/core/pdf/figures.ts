@@ -108,7 +108,7 @@ export async function pageFigures(
     if (placed.some((p) => overlap(p.box, region) > 0.5)) continue;
     const inside = segments.filter((s) => inBox(s, region));
     const density = inside.reduce((n, s) => n + s.text.length, 0) / (area(region) / 1000);
-    const table = density > 2.5 ? regionTable(data.pieces, region) : null;
+    const table = density > 2.5 ? regionTable(data.pieces, region, paths) : null;
     if (table) {
       placed.push({ kind: 'tbl', box: region, markdown: table });
       segments = segments.filter((s) => !inBox(s, region));

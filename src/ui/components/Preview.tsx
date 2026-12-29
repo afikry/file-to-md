@@ -4,7 +4,8 @@ import { renderPreview } from '../lib/core';
 
 interface Props {
   markdown: string;
-  urls: ReadonlyMap<string, string>;
+  /** Null while the picture URLs are still being made. */
+  urls: ReadonlyMap<string, string> | null;
   mode: PictureMode;
 }
 
@@ -14,6 +15,7 @@ export function Preview({ markdown, urls, mode }: Props) {
   const [rendered, setRendered] = useState<Rendered>(null);
 
   useEffect(() => {
+    if (!urls) return;
     let current = true;
     renderPreview(markdown, urls, mode).then(
       (html) => current && setRendered({ html }),

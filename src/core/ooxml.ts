@@ -58,7 +58,7 @@ export function chartMd(source: string, resolve?: ResolveRange): string {
     ]);
   }
   const label = kind.replace(/([A-Z])/g, ' $1').toLowerCase();
-  const head = `**Chart${title ? `: ${cellText(title)}` : ''}** (${label})`;
+  const head = `**Chart${title ? `: ${cellText(title)}` : ''}** (${cellText(label)})`;
   return length ? `${head}\n\n${mdTable(rows)}` : `${head} (no saved values to show)`;
 }
 
@@ -80,7 +80,7 @@ export function odfChartMd(source: string): string {
   if (rows[0] && !rows[0][0]) rows[0][0] = 'Category';
   const heading = kids(chart, 'title')[0]?.textContent?.trim();
   const kind = (chart.getAttribute('chart:class') ?? '').replace(/^.*:/, '');
-  return `**Chart${heading ? `: ${cellText(heading)}` : ''}** (${kind} chart)\n\n${mdTable(rows)}`;
+  return `**Chart${heading ? `: ${cellText(heading)}` : ''}** (${cellText(kind)} chart)\n\n${mdTable(rows)}`;
 }
 
 export interface Extras {

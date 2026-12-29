@@ -12,7 +12,7 @@ import { toLines } from './lines';
 import type { Block, FlowItem, Placed, Segment } from './model';
 import { readingOrder } from './order';
 import { readPage, type PageData } from './page';
-import { createNoteIds, joinBroken, toMarkdown } from './text';
+import { createNoteIds, hyphenatedWords, joinBroken, toMarkdown } from './text';
 
 const SCANNED_CHARS = 25;
 const SCAN_LONG_EDGE = 1400;
@@ -103,13 +103,14 @@ async function convertDocument(doc: PDFDocumentProxy, ctx: ConversionContext): P
   const texts = withoutMargins(pages, body);
   const levels = headingLevels(pages, body);
   const uniqueNotes = createNoteIds();
+  const hyphenated = hyphenatedWords(pages.flatMap((p) => p.segments.map((s) => s.text)));
   const seen = new Set<string>();
   const all: Block[] = [];
   for (const [i, data] of pages.entries()) {
     rethrowIfAborted(ctx);
     ctx.progress(0.5 + (i / pages.length) * 0.5, `Writing page ${data.number} of ${pages.length}`);
     const [, bottom, , top] = data.box;
-    const style = { body, levels, noteZone: bottom + (top - bottom) * 0.4 };
+    const style = { body, levels, noteZone: bottom + (top - bottom) * 0.4, hyphenated };
     const blocks = await pageBlocks(data, texts[i] ?? [], style, ctx, seen);
     uniqueNotes(blocks);
     if (ctx.options.markers && pages.length > 1) all.push({ kind: 'mark', text: `<!-- Page ${data.number} -->` });
@@ -117,7 +118,7 @@ async function convertDocument(doc: PDFDocumentProxy, ctx: ConversionContext): P
     data.page.cleanup();
     await yieldToUi();
   }
-  return toMarkdown(joinBroken(all));
+  return toMarkdown(joinBroken(all, hyphenated));
 }
 
 /** pdf.js data files, copied next to the app under a versioned folder. */

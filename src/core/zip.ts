@@ -87,6 +87,120 @@ function inflate(
   });
 }
 
+const damaged = () =>
+  new ConversionError('damaged', 'This file is damaged or was built to mislead: its contents do not match its index.');
+
+const INFLATE_CHUNK = 16 * 1024;
+
+/** Inflates exactly these bytes; a stream that ends early or late is an error. */
+async function inflateStrict(data: Uint8Array<ArrayBuffer>, count: (bytes: number) => void) {
+  const stream = new DecompressionStream('deflate-raw');
+  const writer = stream.writable.getWriter();
+  const reader = stream.readable.getReader();
+  // Small pieces bound how much output can pile up before it is counted.
+  const feed = (async () => {
+    for (let at = 0; at < data.length; at += INFLATE_CHUNK) {
+      await writer.write(data.subarray(at, at + INFLATE_CHUNK));
+    }
+    await writer.close();
+  })();
+  feed.catch(() => {});
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      count((value as Uint8Array).length);
+    }
+    await feed;
+  } catch (error) {
+    reader.cancel().catch(() => {});
+    if (error instanceof ConversionError || (error as Error).name === 'AbortError') throw error;
+    throw damaged();
+  }
+}
+
+interface RawEntry {
+  readonly name: string;
+  readonly directory: boolean;
+  readonly deflated: boolean;
+  readonly header: number;
+  readonly data: Uint8Array<ArrayBuffer>;
+  readonly end: number;
+}
+
+const hasZip64 = (view: DataView, at: number, length: number) => {
+  for (let i = at; i + 4 <= at + length; i += 4 + view.getUint16(i + 2, true)) {
+    if (view.getUint16(i, true) === 1) return true;
+  }
+  return false;
+};
+
+/**
+ * Reads the central directory as written. SheetJS walks these records itself and
+ * trusts the local headers, so both must describe the same data as JSZip sees.
+ */
+function rawEntries(buffer: ArrayBuffer): RawEntry[] {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw damaged();
+  const count = view.getUint16(end + 10, true);
+  const start = view.getUint32(end + 16, true);
+  // Also excludes ZIP64 and data placed before the archive, which readers treat differently.
+  if (view.getUint16(end + 8, true) !== count || start + view.getUint32(end + 12, true) !== end) {
+    throw damaged();
+  }
+  const latin1 = new TextDecoder('latin1');
+  const out: RawEntry[] = [];
+  const seen = new Set<string>();
+  let at = start;
+  while (at < end) {
+    if (view.getUint32(at, true) !== 0x02014b50) throw damaged();
+    const flags = view.getUint16(at + 8, true);
+    const method = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const extraLength = view.getUint16(at + 30, true);
+    const header = view.getUint32(at + 42, true);
+    const name = bytes.subarray(at + 46, at + 46 + nameLength);
+    const key = latin1.decode(name);
+    if (seen.has(key) || view.getUint32(header, true) !== 0x04034b50) throw damaged();
+    seen.add(key);
+    const localSize = view.getUint32(header + 18, true);
+    const localNameLength = view.getUint16(header + 26, true);
+    const localExtraLength = view.getUint16(header + 28, true);
+    const data = header + 30 + localNameLength + localExtraLength;
+    const stored = method === 0;
+    if (
+      (method !== 0 && method !== 8) ||
+      view.getUint16(header + 8, true) !== method ||
+      latin1.decode(bytes.subarray(header + 30, header + 30 + localNameLength)) !== key ||
+      data + size > start ||
+      (stored && size !== view.getUint32(at + 24, true)) ||
+      (stored && localSize !== size && !(flags & 8 && localSize === 0)) ||
+      (stored && hasZip64(view, at + 46 + nameLength, extraLength)) ||
+      (stored && hasZip64(view, header + 30 + localNameLength, localExtraLength))
+    ) {
+      throw damaged();
+    }
+    out.push({
+      name: new TextDecoder().decode(name),
+      directory: key.endsWith('/') || (view.getUint32(at + 38, true) & 0x10) !== 0,
+      deflated: !stored,
+      header,
+      data: bytes.subarray(data, data + size),
+      end: data + size,
+    });
+    at += 46 + nameLength + extraLength + view.getUint16(at + 32, true);
+  }
+  if (at !== end || out.length !== count) throw damaged();
+  // Entries sharing bytes would let a small file be inflated many times over.
+  const ordered = [...out].sort((a, b) => a.header - b.header);
+  if (ordered.some((e, i) => i > 0 && e.header < (ordered[i - 1]?.end ?? 0))) throw damaged();
+  return out;
+}
+
 export async function openZip(buffer: ArrayBuffer, limits: ZipLimits): Promise<Archive> {
   const Jszip = await loadJszip();
   const zip = await Jszip.loadAsync(buffer);
@@ -115,6 +229,37 @@ export async function openZip(buffer: ArrayBuffer, limits: ZipLimits): Promise<A
     return out;
   };
 
+  const preflight = async (data: ArrayBuffer): Promise<void> => {
+    const entries = rawEntries(data);
+    if (entries.length > MAX_ENTRIES) {
+      throw new ConversionError('archive-limit', 'This archive has too many entries to convert.');
+    }
+    // Names that JSZip merges would leave one of them unchecked.
+    const files = entries.filter((e) => !e.directory).length;
+    if (data === buffer && files !== names.length) throw damaged();
+    for (const entry of entries) {
+      limits.signal.throwIfAborted();
+      let size = 0;
+      const fresh = data !== buffer || !counted.has(entry.name);
+      const nested = /(^|[\\/])index\.zip$/i.test(entry.name);
+      const count = (bytes: number) => {
+        limits.signal.throwIfAborted();
+        size += bytes;
+        if (size > maxEntry) throw tooBig();
+        if (entry.directory) throw damaged();
+        if (fresh) limits.budget.consume(bytes);
+      };
+      if (entry.deflated) await inflateStrict(entry.data, count);
+      else if (entry.data.length) count(entry.data.length);
+      if (data === buffer) counted.add(entry.name);
+      // SheetJS also opens the archive inside a Numbers file.
+      if (nested && !entry.directory) {
+        const inner = await inflate((await Jszip.loadAsync(data)).file(entry.name)!, true, () => {});
+        await preflight(inner.buffer);
+      }
+    }
+  };
+
   return {
     names,
     has: (name) => find(name) !== null,
@@ -128,9 +273,7 @@ export async function openZip(buffer: ArrayBuffer, limits: ZipLimits): Promise<A
       const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? '';
       return data ? new Blob([data], { type: MIME.get(ext) ?? '' }) : null;
     },
-    async preflight() {
-      for (const name of names) await read(name, false);
-    },
+    preflight: () => preflight(buffer),
   };
 }
 
@@ -152,7 +295,7 @@ export interface Relationship {
 }
 
 export async function rels(zip: Archive, path: string): Promise<Map<string, Relationship>> {
-  const source = await zip.text(path.replace(/([^/]+)$/, '_rels/$1.rels'));
+  const source = await zip.text(path.replace(/(?<![^/])([^/]+)$/, '_rels/$1.rels'));
   const out = new Map<string, Relationship>();
   if (!source) return out;
   for (const r of tags(xml(source), 'Relationship')) {

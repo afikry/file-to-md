@@ -47,7 +47,7 @@ export function DoneView(props: Props) {
         )}
       </div>
       <div {...panel('pictures')} tabIndex={0}>
-        {tab === 'pictures' && <Gallery assets={assets} urls={urls} />}
+        {tab === 'pictures' && urls && <Gallery assets={assets} urls={urls} />}
       </div>
     </>
   );

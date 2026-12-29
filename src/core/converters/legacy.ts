@@ -24,39 +24,108 @@ function stripFields(text: string): string {
   return out;
 }
 
-/** Word marks the end of a cell with BEL, and the end of a row with a second one. */
-export function wordMarkdown(text: string): string {
-  const out: string[] = [];
-  let rows: string[][] = [];
+/** A paragraph with the control character that ended it. */
+interface Piece {
+  readonly text: string;
+  readonly mark: string | undefined;
+}
+
+interface Table {
+  readonly rows: string[][];
+  /** Index of the first piece after the table. */
+  readonly end: number;
+  readonly blankRows: number;
+}
+
+/** Word allows 63 columns. */
+const MAX_COLUMNS = 63;
+/** Bounds the look-ahead for a cell mark that never comes. */
+const MAX_CELL_PARAGRAPHS = 500;
+const CELL = '\u0007';
+
+/**
+ * Reads a table from `start`. Each cell ends with BEL and each row with one more, empty, BEL.
+ * With `columns`, a row ends only when it is that full, and null means the count does not fit.
+ * With 0, any empty BEL after a cell ends the row, for rows of differing widths.
+ */
+function readTable(pieces: readonly Piece[], start: number, columns: number): Table | null {
+  const rows: string[][] = [];
   let row: string[] = [];
-  const endTable = () => {
-    if (rows.length) out.push(mdTable(rows));
-    rows = [];
+  let pending: string[] = [];
+  let blankRows = 0;
+  const close = () => {
+    if (row.every((c) => !c)) blankRows++;
+    rows.push(row);
+    row = [];
   };
+  let i = start;
+  for (; i < pieces.length; i++) {
+    const { text, mark } = pieces[i]!;
+    if (mark !== CELL) {
+      // A paragraph without a cell mark after a complete row is outside the table.
+      if (!row.length && rows.length) break;
+      pending.push(text);
+      if (pending.length > MAX_CELL_PARAGRAPHS) return null;
+      continue;
+    }
+    const empty = !text && !pending.length;
+    if (columns ? row.length === columns : empty && row.length) {
+      if (!empty) return null;
+      close();
+    } else {
+      row.push([...pending, text].filter(Boolean).join('<br>'));
+      pending = [];
+    }
+  }
+  if (row.length) {
+    if (columns) return null;
+    close();
+  }
+  return { rows, end: i, blankRows };
+}
+
+/** The column count that explains the marks with the fewest wholly blank rows. */
+function findTable(pieces: readonly Piece[], start: number): Table {
+  let best: Table | null = null;
+  for (let columns = 1; columns <= MAX_COLUMNS && best?.blankRows !== 0; columns++) {
+    const table = readTable(pieces, start, columns);
+    if (table && (!best || table.blankRows < best.blankRows)) best = table;
+  }
+  if (best && best.rows.length > 1) return best;
+  const loose = readTable(pieces, start, 0)!;
+  return best && !mergedTitle(loose.rows) ? best : loose;
+}
+
+/** One narrow row above equal ones: a merged heading, not a single very wide row. */
+function mergedTitle([first, ...rest]: readonly string[][]): boolean {
+  const width = rest[0]?.length ?? 0;
+  return rest.length > 1 && width > first!.length && rest.every((r) => r.length === width);
+}
+
+export function wordMarkdown(text: string): string {
   const clean = (s: string) =>
     literal(s.replace(/[\u0000-\u0008\u000e-\u001f]/g, '').replace(/[\t\u000b\u000c]+/g, ' ')).trim();
   const parts = stripFields(text).split(/([\r\u0007\u000c])/);
-  let pending: string[] = [];
+  const pieces: Piece[] = [];
   for (let i = 0; i < parts.length; i += 2) {
-    const value = parts[i] ?? '';
-    const mark = parts[i + 1];
-    if (mark === '\u0007') {
-      if (!value && !pending.length && row.length) {
-        rows.push(row);
-        row = [];
-      } else {
-        row.push([...pending, clean(value)].filter(Boolean).join('<br>'));
-        pending = [];
-      }
-    } else if (row.length) {
-      pending.push(clean(value));
-    } else if (clean(value)) {
-      endTable();
-      out.push(clean(value));
-    }
+    pieces.push({ text: clean(parts[i] ?? ''), mark: parts[i + 1] });
   }
-  if (row.length) rows.push(row);
-  endTable();
+  // A table starts with the first paragraph of its first cell, which only PAPX could tell apart
+  // from body text, so it starts at the first BEL.
+  const out: string[] = [];
+  for (let i = 0; i < pieces.length; ) {
+    const piece = pieces[i]!;
+    if (piece.mark === CELL) {
+      const table = findTable(pieces, i);
+      if (table.end > i) {
+        out.push(mdTable(table.rows));
+        i = table.end;
+        continue;
+      }
+    }
+    if (piece.text) out.push(piece.text);
+    i++;
+  }
   return out.join('\n\n');
 }
 

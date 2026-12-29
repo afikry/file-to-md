@@ -110,13 +110,19 @@ const UNSAFE_ELEMENTS = new Set(
 );
 const SAFE_URL = /^(#|data:image\/(png|jpe?g|gif|webp|bmp)[;,])/i;
 
+const CSS_ATTRIBUTES = new Set(
+  'style fill stroke filter mask clip-path marker marker-start marker-mid marker-end cursor'.split(' '),
+);
+
 function isUnsafeAttribute(name: string, value: string): boolean {
   if (name.startsWith('on')) return true;
   const compact = Array.from(value)
     .filter((c) => c > ' ')
     .join('');
   if (name === 'href' || name === 'src') return !SAFE_URL.test(compact);
-  return /(javascript|vbscript):|@import|url\((?!['"]?(#|data:image\/))/i.test(compact);
+  // CSS escapes such as u\72l( would hide a reference from the checks below.
+  if (CSS_ATTRIBUTES.has(name) && value.includes('\\')) return true;
+  return /(javascript|vbscript):|@import|image-set\(|url\((?!['"]?(#|data:image\/))/i.test(compact);
 }
 
 function isUnsafeElement(el: Element): boolean {

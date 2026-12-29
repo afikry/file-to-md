@@ -15,6 +15,7 @@ import { makeSampleFile } from './sample';
 import { useConverter } from './state/useConverter';
 import { useFileActions } from './state/useFileActions';
 import { useFileIntake } from './state/useFileIntake';
+import { useFocusRescue } from './state/useFocusRescue';
 import { useSettings } from './state/useSettings';
 import { useTheme } from './state/useTheme';
 import { useToast } from './state/useToast';
@@ -25,6 +26,7 @@ export function App() {
   const converter = useConverter(settings, makeSampleFile);
   const toast = useToast();
   const over = useFileIntake(converter.add);
+  useFocusRescue();
   const [tab, setTab] = useState<TabId>('preview');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
@@ -38,6 +40,7 @@ export function App() {
         Skip to the converter
       </a>
       <TopBar theme={theme} onTheme={setTheme} />
+      <UpdateBanner />
       <main id="main" tabIndex={-1}>
         {compact ? (
           <>
@@ -55,7 +58,7 @@ export function App() {
           </div>
         )}
         {files.length > 0 && (
-          <div className="workspace">
+          <div className="workspace" data-nosnippet>
             <FileQueue
               files={files}
               selectedId={selected?.id}
@@ -86,7 +89,6 @@ export function App() {
       )}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(null)} />}
       <Toast message={toast.message} />
-      <UpdateBanner />
       <Announcer files={files} />
     </div>
   );

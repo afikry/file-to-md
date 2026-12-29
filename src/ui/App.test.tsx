@@ -38,7 +38,7 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Add files' })).toBeInTheDocument();
     expect(screen.queryByText('field-trial-notes.html')).toBeNull();
     expect(await screen.findByRole('button', { name: /download all/i })).toBeInTheDocument();
-    expect(screen.getByTestId('announcer')).toHaveTextContent('b.txt converted.');
+    expect(screen.getByTestId('announcer')).toHaveTextContent('2 files converted.');
   });
 
   it('asks before replacing edited text', async () => {

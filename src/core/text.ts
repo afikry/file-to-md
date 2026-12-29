@@ -49,13 +49,16 @@ export function b64bytes(text: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
 
+/** A media type without parameters, spaces or capitals. */
+export const mimeType = (type: string): string => (type.split(';')[0] ?? '').trim().toLowerCase();
+
 export function dataBlob(url: string): Blob | null {
   const match = /^data:([^,]*?)(;base64)?,(.*)$/is.exec(url);
   if (!match) return null;
   const [, type = '', base64, data = ''] = match;
   try {
     const bytes = base64 ? b64bytes(data) : new TextEncoder().encode(decodeURIComponent(data));
-    return new Blob([bytes], { type: type.split(';')[0] || 'application/octet-stream' });
+    return new Blob([bytes], { type: mimeType(type) || 'application/octet-stream' });
   } catch {
     return null;
   }

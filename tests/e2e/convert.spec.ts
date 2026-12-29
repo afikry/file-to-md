@@ -11,6 +11,7 @@ interface Expected {
   note?: RegExp;
 }
 
+const MATH_CODE = ['Math: $E=mc^{2}$ inline.', '$$\\sum', '```\ndef f(x):\n    return x\n\n\nf(1)\n```'];
 const DECK = ['## Slide 2: Harvest plan', '  - Check sugar levels daily', '| Perry \\| dry | 5.00 | 5.20 |', '**Speaker notes:** Remind members about ladder safety.', '| 2025 | 44 | 23 |'];
 const HANDBOOK = ['# Cellar Handbook', '**immediately**', '[safety leaflet](https://example.org/safety)', '| Citric acid | 2% | 10 min |', '![The press house](images/handbook-01.png)', '[^1]: Lock-off keys are held by the duty manager.'];
 const ORDERS = ['## Orders', '| 00017 | Fernhill Stores | Deliver \\| rear door | 2025-10-03 | £1,234.50 | 25.0% |', 'Line one<br>Line two', '&lt;b>not bold&lt;/b>', '**Chart: Bottles filled**', '| Oct | 1850 |'];
@@ -32,6 +33,8 @@ const CONVERTS: Record<string, Expected> = {
   'hostile.html': { has: ['# Visitor guide', '| Saturday | 10\\|16 |', '[Real link](https://example.org/visit)', '&lt;script>alert'], lacks: [/<script/i, /javascript:/i, /<iframe/i, /onerror=['"]/i, 'secret-field'], pictures: 2 },
   'inventory_tool.py': { has: ['````python', 'BANNER = "**** stock ****"', 'return sum(cases.values())\n\n\nBANNER'] },
   'logo.svg': { has: ['![logo](images/logo-01.svg)'], pictures: 1 },
+  'math-code.docx': { has: MATH_CODE },
+  'math-code.odt': { has: MATH_CODE },
   'notes-unicode.txt': { has: ['Crème brûlée', '👨\u200d🌾', '<div>angle brackets</div>', '    indented line'] },
   'orchard-map.png': { has: ['![orchard-map](images/orchard-map-01.jpg)'], pictures: 1 },
   'orchard-year.epub': { has: ['# A Small Orchard Year', '# Winter', '| Grafting | March |', 'Graft in March.[^1]', '[^1]: Seal each graft with wax.'], pictures: 1 },

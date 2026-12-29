@@ -113,10 +113,16 @@ function quarterOf(item: TextItemLike, upright: Matrix): number {
   return Math.abs(turns - Math.round(turns)) > 0.1 ? -1 : (Math.round(turns) + 4) % 4;
 }
 
+/** NFKC would turn "m²" into "m2", so superscript digits are left alone. */
+const normalise = (s: string) =>
+  s
+    .split(/([\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+)/)
+    .map((part, i) => (i % 2 ? part : part.normalize('NFKC')))
+    .join('');
+
 /** Text is compared and printed without control characters, which mark footnotes. */
 const clean = (s: string) =>
-  s
-    .normalize('NFKC')
+  normalise(s)
     .replace(/[\p{Cc}\s]+/gu, ' ')
     // Office exports draw list bullets with private-use symbol font codes.
     .replace(/^ ?\p{Co} ?$/u, '•');

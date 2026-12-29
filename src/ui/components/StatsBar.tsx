@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import type { DoneFile, PictureMode } from '../../core/types';
 import { countWords, formatBytes, measureOutput } from '../lib/core';
 
@@ -9,7 +9,9 @@ interface Props {
 }
 
 export function StatsBar({ file, mode, onConvertAgain }: Props) {
-  const { markdown, result, name, size } = file;
+  const { result, name, size } = file;
+  // Counting a large file is slow; let typing go first.
+  const markdown = useDeferredValue(file.markdown);
   const out = useMemo(
     () => measureOutput(markdown, result.assets, mode),
     [markdown, result.assets, mode],
