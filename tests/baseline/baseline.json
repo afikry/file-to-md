@@ -1,0 +1,597 @@
+{
+  "briefing-legacy.ppt": {
+    "status": "done",
+    "error": null,
+    "notes": [
+      "Legacy Office formats only give their text here. Save the file as .docx or .pptx to keep headings, tables and pictures."
+    ],
+    "assets": [],
+    "mdLength": 1528,
+    "sourceBytes": 664064,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "briefing.odp": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "briefing-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 2460,
+        "dims": "180x110",
+        "alt": "Image 1"
+      },
+      {
+        "name": "briefing-02.bin",
+        "ext": "bin",
+        "type": "",
+        "size": 14184,
+        "dims": null,
+        "alt": "Image 2"
+      }
+    ],
+    "mdLength": 580,
+    "sourceBytes": 33208,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "briefing.pptx": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "briefing-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 2460,
+        "dims": "180x110",
+        "alt": "Front of the orchard shop"
+      }
+    ],
+    "mdLength": 667,
+    "sourceBytes": 45721,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "bundle.zip": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "bundle-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 2694,
+        "dims": "360x220",
+        "alt": "The press house"
+      },
+      {
+        "name": "bundle-02.svg",
+        "ext": "svg",
+        "type": "image/svg+xml",
+        "size": 274,
+        "dims": null,
+        "alt": "logo"
+      }
+    ],
+    "mdLength": 1707,
+    "sourceBytes": 22060,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "corrupt.docx": {
+    "status": "error",
+    "error": "This file looks damaged, or it is not really a DOCX file.",
+    "notes": [],
+    "assets": [],
+    "mdLength": 0,
+    "sourceBytes": 6903,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [
+      "Error: Corrupted zip: can't find end of central directory"
+    ],
+    "dialogs": []
+  },
+  "delivery.eml": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "delivery-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 1242,
+        "dims": "160x100",
+        "alt": "Loading plan"
+      }
+    ],
+    "mdLength": 418,
+    "sourceBytes": 3507,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "empty.txt": {
+    "status": "error",
+    "error": "This file is empty (0 bytes), so there is nothing to convert.",
+    "notes": [],
+    "assets": [],
+    "mdLength": 0,
+    "sourceBytes": 0,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [
+      "Error: EMPTY"
+    ],
+    "dialogs": []
+  },
+  "handbook-legacy.doc": {
+    "status": "done",
+    "error": null,
+    "notes": [
+      "Legacy Office formats only give their text here. Save the file as .docx or .pptx to keep headings, tables and pictures."
+    ],
+    "assets": [],
+    "mdLength": 494,
+    "sourceBytes": 24576,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "handbook.docx": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "handbook-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 2694,
+        "dims": "360x220",
+        "alt": "The press house"
+      }
+    ],
+    "mdLength": 681,
+    "sourceBytes": 13806,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "handbook.odt": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "handbook-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 2694,
+        "dims": "360x220",
+        "alt": "Image 1"
+      }
+    ],
+    "mdLength": 572,
+    "sourceBytes": 10895,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "handbook.rtf": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "handbook-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 2698,
+        "dims": null,
+        "alt": "Picture"
+      }
+    ],
+    "mdLength": 532,
+    "sourceBytes": 25415,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "hostile.html": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "hostile-01.svg",
+        "ext": "svg",
+        "type": "image/svg+xml",
+        "size": 228,
+        "dims": null,
+        "alt": "Logo"
+      },
+      {
+        "name": "hostile-02.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 1329,
+        "dims": "160x100",
+        "alt": "Site plan"
+      }
+    ],
+    "mdLength": 464,
+    "sourceBytes": 3294,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "dialogs": []
+  },
+  "inventory_tool.py": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 226,
+    "sourceBytes": 199,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "logo.svg": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "logo-01.svg",
+        "ext": "svg",
+        "type": "image/svg+xml",
+        "size": 274,
+        "dims": null,
+        "alt": "logo"
+      }
+    ],
+    "mdLength": 36,
+    "sourceBytes": 274,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "notes-unicode.txt": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 171,
+    "sourceBytes": 214,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "orchard-map.png": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "orchard-map-01.jpg",
+        "ext": "jpg",
+        "type": "image/jpeg",
+        "size": 37450,
+        "dims": "1600x880",
+        "alt": "orchard-map"
+      }
+    ],
+    "mdLength": 57,
+    "sourceBytes": 104551,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "orchard-year.epub": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "orchard-year-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 2694,
+        "dims": "360x220",
+        "alt": "A winter view"
+      }
+    ],
+    "mdLength": 346,
+    "sourceBytes": 8178,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "orders.ods": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 449,
+    "sourceBytes": 20483,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "orders.xlsx": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 581,
+    "sourceBytes": 7379,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "protected.pdf": {
+    "status": "error",
+    "error": "This PDF is password-protected. Remove the password (or print it to a new PDF) and add it again.",
+    "notes": [],
+    "assets": [],
+    "mdLength": 0,
+    "sourceBytes": 1889,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [
+      "PasswordException"
+    ],
+    "dialogs": []
+  },
+  "readings.ipynb": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "readings-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 1234,
+        "dims": "160x100",
+        "alt": "Output figure"
+      }
+    ],
+    "mdLength": 361,
+    "sourceBytes": 3358,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "report-4pages.pdf": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 653,
+    "sourceBytes": 3967,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "report-footer-first.pdf": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "report-footer-first-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 5108,
+        "dims": "360x220",
+        "alt": "Figure on page 1"
+      },
+      {
+        "name": "report-footer-first-02.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 9304,
+        "dims": "652x300",
+        "alt": "Figure on page 2"
+      }
+    ],
+    "mdLength": 1232,
+    "sourceBytes": 6728,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "report.pdf": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [
+      {
+        "name": "report-01.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 5108,
+        "dims": "360x220",
+        "alt": "Figure on page 1"
+      },
+      {
+        "name": "report-02.png",
+        "ext": "png",
+        "type": "image/png",
+        "size": 9304,
+        "dims": "652x300",
+        "alt": "Figure on page 2"
+      }
+    ],
+    "mdLength": 1206,
+    "sourceBytes": 6729,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "scanned.pdf": {
+    "status": "done",
+    "error": null,
+    "notes": [
+      "Some pages are scans without a text layer; they are kept as page images."
+    ],
+    "assets": [
+      {
+        "name": "scanned-01.jpg",
+        "ext": "jpg",
+        "type": "image/jpeg",
+        "size": 30000,
+        "dims": "990x1400",
+        "alt": "Scanned page 1"
+      }
+    ],
+    "mdLength": 41,
+    "sourceBytes": 49038,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "settings.json": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 201,
+    "sourceBytes": 135,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "stock.csv": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 324,
+    "sourceBytes": 242,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "stock.tsv": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 324,
+    "sourceBytes": 240,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  },
+  "two-column.pdf": {
+    "status": "done",
+    "error": null,
+    "notes": [],
+    "assets": [],
+    "mdLength": 553,
+    "sourceBytes": 2010,
+    "pwned": null,
+    "unsafePreviewElements": [],
+    "externalRequests": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "dialogs": []
+  }
+}

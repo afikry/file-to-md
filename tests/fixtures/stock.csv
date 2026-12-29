@@ -1,0 +1,5 @@
+sku,name,batch_id,bottled,price,remark
+007,Crème de Pomme,12345678901234567,2025-03-04,4.50,"says ""dry"", allegedly"
+042,林檎酒 sample,00000000000000042,1/2,"1,200","two
+lines"
+100,Perry | medium,9007199254740993,3-4,=1+1,  padded  

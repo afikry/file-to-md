@@ -1,0 +1,86 @@
+Subject: =?utf-8?q?R=C3=A9colte_2025_=E2=80=93_delivery_times_=F0=9F=8D=8F?=
+From: =?utf-8?q?Ren=C3=A9e?= Exemple <renee@example.org>
+To: Depot Team <depot@example.net>
+Date: Tue, 14 Oct 2025 09:30:00 +0100
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_fixture_boundary_1"
+
+--=_fixture_boundary_1
+Content-Type: multipart/alternative; boundary="=_fixture_boundary_2"
+
+--=_fixture_boundary_2
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hello all,
+
+The cr=C3=A8me batch is ready: collect it before 4 pm on Friday =3D no later,=
+ please. This line is deliberately long so that quoted-printable encoding has=
+ to wrap it.
+
+Ren=C3=A9e
+
+--=_fixture_boundary_2
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="=_fixture_boundary_3"
+
+--=_fixture_boundary_3
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Hello all,</p><p>The <b>cr=C3=A8me</b> batch is ready: collect=
+ it before 4 pm on Friday =3D no later, please.</p><p><img src=3D"cid:plan1" =
+alt=3D"Loading plan"></p><p>Ren=C3=A9e</p><script>window.__pwned=3D'eml'</scr=
+ipt></body></html>
+
+--=_fixture_boundary_3
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="plan.png"
+Content-ID: <plan1>
+MIME-Version: 1.0
+
+iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAAEoUlEQVR4nO3d309bZRzH8ecph/6g
+FToE1w06ZIgUZMuybNK5ZT80XkhMpu5Gt2R/gHdLvDDceGHiv+CVybIbo4txy9S4RE1kCb/mhlmE
+FTaYBltgSxkDuo5aDl6UHI5tLadwznme8+XzuoMcTp/y5vuc9kACH52ZZ0CXS/QCwFoITBwCE4fA
+xCEwcQhMHAITp4heABSxe/TtvM8kOr7b3Kk4bnRIpTCt3iYyI7AsSqfVKyszrsFSMF633IO3ReCe
+7qjoJQhDfIvOS/vZDwOiVlJCWROpMbhRk53gnu5o4eBuw1GmOcEbhpRnlDc3vjlGhpja+2CDM5o7
+TJ7M1qETeBPb73bITOEaXPRyW9aXm7gY2Tg+sCl5tvgjIjMHv8iyKIn9O7alb5MceQ22dNqIXZgd
+NsF2bqR2Ni53iI3fjnbMBNt/jaQxys6YYOGvgGzIbNFvk2QPLDytnvDMpH4fLFVajT07NvG/6JAz
+rZ6DLsxyBZY/rZ4jMksU2Fl1NZJnliKwQ9NqZG4sOLDT0+rJmVlYYEpp9WTLLCYw1boaeTLbHZh8
+Wo0kje0LvH3S6gnPLOwaPHT+dSGPa4NXL/0iegnrHP8XHVAaAhOHwMQhMHEITBwCE4fAxCEwcQhM
+HAITh8DEITBxCEwcAhOHwMQhMHEITBwCE4fAxCEwcQhMHAITh8DEITBxCEwcAhOHwMQhMHHKpR8/
+FPLAESGPagtR39KiMMHEITBxCEwcAhOHwMQhMHEITBwCE4fAxCEwccL+KUfsLOGblRLZ6gQP/zR5
+sednU5YCVsAWTRwCE7fxNXjw2vj924l3Lxzp/XpkZuKx11/Zebyp83hT0YPHBuM3Lo8wxjjn/hpP
+qKX28Fsv+YNe7TxnPjp64/JIfDzp8Sn7TzW/cmyPuc8H8hh7kbXK+r6NHXhjb+25wOSdmb5v7iqe
+ikhXY+GBbV0NbV0NjDFVXX3yMDVwdez6F8PvXIi6XDx3noGrsX0nmk683xnr/7v/Sqw+XP1CU9DE
+5wN5DG3R6aVM66Fdoeag26dEuhpbD+2+fX1CVVdLndfFd4QCr73XPje9mIwvaOdpObgr1LzD7VX2
+n3rxuVrf+M2ECU8C/p+xCeYsHKnTPgp31I8NxZfm0tV1VXkHrmTVP3r/undrOjWf/md5JffJxWS6
+PlzDGOMu3vDy89rBwZ3+xbn0Fp8AlGYosNuruCrWZ90XcDPGUk+WCwMPXhufGJ4++cG+nc1Bt0dJ
+LSx/+emv6srarHurKtf2asYYY5UeZQmBLWYocOZZVl1RtcbppQxjzF/jKTxy8vfpjqN7wu1r456a
+/28/XvgVYC1jb5NW2VQsqX00dfdRVbUnUOsrPCybUSuU9XNODM+YsEbYAkOBvQH3/VuJ2T/nM8+y
+Y0Pxe78lDr7Zot9s13DWGKmL9U8lE4uZdHa0b+rpwrL5S4ZyGNqiOWfR0229X43MPnjsqXIf7m6N
+HCnyHokxduxMe9+V2Pef3+Sc7z0Qip6OPLgza+qCoTz844tnSx+Ru0Fx7pOTtqwHTIZblcQhMHEb
+b9HgaJhg4hCYOAQmDoGJQ2DiEJg4BCbuX5MQgduchkuGAAAAAElFTkSuQmCC
+
+--=_fixture_boundary_3--
+
+--=_fixture_boundary_2--
+
+--=_fixture_boundary_1
+Content-Type: text/csv
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="manifest.csv"
+MIME-Version: 1.0
+
+aXRlbSxxdHkKY2lkZXIsMjQKcGVycnksMTIK
+
+--=_fixture_boundary_1
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename*=utf-8''d%C3%A9p%C3%B4t-note.pdf
+MIME-Version: 1.0
+
+JVBERi0xLjQKJSBpbnZlbnRlZCBwbGFjZWhvbGRlcgo=
+
+--=_fixture_boundary_1--
