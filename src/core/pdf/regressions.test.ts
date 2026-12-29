@@ -48,6 +48,15 @@ describe('running heads and page numbers', () => {
     expect(kept(pages).every((p) => p.length === 2)).toBe(true);
   });
 
+  it('keeps numbered headings that happen to count with the pages', () => {
+    for (const heading of [(n: number) => `Day ${n}`, (n: number) => `Invoice number ${1000 + n}`]) {
+      const pages = four((n) =>
+        page(body(heading(n), 760), body(`alpha ${'x'.repeat(n)}`, 700), body('beta '.repeat(n), 686)),
+      );
+      expect(kept(pages).map((p) => p[0])).toEqual(four(heading));
+    }
+  });
+
   it('removes the usual page number forms', () => {
     for (const form of [(n: number) => `${n}`, (n: number) => `Page ${n}`, (n: number) => `${n} / 4`, (n: number) => `- ${n} -`]) {
       expect(kept(four((n) => page(body('text', 500), small(form(n), 30))))).toEqual(four(() => ['text']));

@@ -141,6 +141,14 @@ function repeated(
 }
 
 /**
+ * A numbered line such as "Day 1", "Day 2" may be a heading, so a changing number
+ * alone is not enough: running heads are small, name a page or use a separator.
+ */
+function looksRunning(row: EdgeRow, body: number): boolean {
+  return row.size < body * 0.95 || /\bpage\b|[|·•]|\s[-–—]\s/i.test(row.text);
+}
+
+/**
  * Returns each page's segments without running headers, footers and page numbers.
  * Text is kept when in doubt, and footnotes are never removed.
  */
@@ -165,7 +173,7 @@ export function withoutMargins(pages: readonly PageText[], body: number): Segmen
       const detached = r.detached || (r.inner !== null && drop.has(r.inner) && apart.has(r.inner));
       if (detached) apart.add(r.row);
       const running =
-        !r.footnote && (identical(r, i) || (detached && r.size <= body * 1.05 && tracking(r, i)));
+        !r.footnote && (identical(r, i) || (detached && looksRunning(r, body) && tracking(r, i)));
       if (isPageNumber(r, i) || running) drop.add(r.row);
     }
     return page.segments.filter((s) => !drop.has(s.row));

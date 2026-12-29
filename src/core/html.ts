@@ -185,7 +185,9 @@ async function extractImages(
 }
 
 function isHidden(el: HTMLElement): boolean {
-  const display = el.style?.display;
+  // Read from the attribute: the page's CSP leaves el.style empty in parsed documents.
+  const declared = [...(el.getAttribute('style') ?? '').matchAll(/(?:^|;)\s*display\s*:\s*([a-z-]+)/gi)];
+  const display = declared.at(-1)?.[1]?.toLowerCase();
   if (display) return display === 'none';
   const hidden = el.getAttribute('hidden');
   return hidden !== null && hidden.toLowerCase() !== 'until-found';

@@ -1,112 +1,117 @@
 # Architecture
 
-File to Markdown is a static, fully client-side web app. Files are read, converted and exported in the browser. There is no backend, account, analytics or third-party request.
+File to Markdown is a static, client-side web app. Files are read, converted and exported in the browser. The app has no backend, no account, no analytics and no third-party request.
 
-Stack: React 19, TypeScript strict, Vite, plain CSS, Vitest, Playwright, ESLint, vite-plugin-pwa, npm, Node 22. No router, state library or monorepo. "Legacy" means the single-file app this project replaces; names in parentheses are its functions.
+Stack: React 19, TypeScript (strict), Vite 8, plain CSS, Vitest, Playwright, ESLint, vite-plugin-pwa, npm, Node.js 22. There is no router, state library or monorepo.
 
 ## 1. Boundaries
 
-1. `src/core` never imports React or `src/ui`. It may use DOMParser, canvas and Blob.
-2. `src/ui` imports only `src/core/index.ts` and `src/core/types.ts`. ESLint `no-restricted-imports` enforces both rules.
-3. `src/core/types.ts` is the contract.
-4. Core returns Blobs, never object URLs. UI owns every object URL.
-5. Heavy libraries are reached only through `core/libs.ts` (memoised dynamic imports).
+1. `src/core` never imports React or `src/ui`. ESLint rule `no-restricted-imports` enforces this. Core code may use DOMParser, canvas and Blob.
+2. `src/ui` imports only `src/core/index.ts` and `src/core/types.ts`. ESLint enforces this too. `src/ui/lib/core.ts` is the one place that re-exports core functions for the UI.
+3. `src/core/types.ts` is the contract between the two halves.
+4. Core returns Blobs, never object URLs. The UI creates and revokes every object URL.
+5. Heavy libraries are reached only through `src/core/libs.ts`. Each is a memoised dynamic import, loaded on first use.
 
 ## 2. Module tree
 
 ```
-index.html                 Shell, meta tags, noscript, #root. No inline script or style.
-vite.config.ts             base './', React, PWA, build-only CSP meta injection, pdf.js asset copy
-csp.ts                     Single source of the CSP string
-public/                    icons, .nojekyll, _headers
-deploy/nginx.conf          Container server config
+index.html                 Shell: meta tags, JSON-LD data block, noscript text, #root
+vite.config.ts             base './', React plugin, build-only CSP meta tag, pdf.js data copy, PWA
+csp.ts                     Single source of the Content-Security-Policy strings
+public/                    icons/, _headers (copied to dist), .nojekyll
+deploy/                    nginx.conf and security-headers.conf for the container
 Dockerfile                 Node 22 build stage, unprivileged nginx runtime stage
-vercel.json, netlify.toml  Build command, output directory, headers
-.github/workflows/         ci.yml (all checks), pages.yml (manual deploy)
+netlify.toml, vercel.json  Build command, output folder, Node version, headers
+.github/workflows/         ci.yml (checks, e2e, container), pages.yml (manual GitHub Pages deploy)
+tests/                     deploy.test.ts, e2e/, fixtures/, baseline/
 
 src/core/
   index.ts          Public API (section 3)
-  types.ts          Shared contracts
-  convert.ts        convertFile: read, dispatch, optimise, normalise errors (convert, processFile)
-  detect.ts         Extension map and signature sniffing (T, extOf, sniff)
-  formats.ts        MIME, EXT_OF, VIEW, CODE as Maps or null-prototype objects
-  context.ts        createContext, createAssetStore, uniqueBaseName, rethrowIfAborted (Assets, chk)
-  errors.ts         toConversionError (friendly)
-  libs.ts           One memoised dynamic import per library; clears on failure (need)
-  text.ts           decodeText, tdec, b64bytes, dataBlob, blobUrl, stem, slug, kb, natural, cleanAlt
-  xml.ts            xml, tag, tags, lnm
-  zip.ts            openZip, budgeted reads, preflight, resolvePath, zblob, rels, coreTitle
-  markdown.ts       mdTable, fence, fence-aware tidy, escaping, scopeFootnotes
-  html.ts           htmlToMd, prepNotes, prepMedia, tdSvc, tableMd, liRule
-  ooxml.ts          chartMd, zipExtras
-  images.ts         cblob, optimize, canvas size cap, SVG cleaning
-  export.ts         exportMd, stripPics, embedded, outSize, word count, ZIP building
-  preview.ts        marked + DOMPurify
-  converters/       docx, pptx, sheet, epub, odf, rtf, ipynb, eml, zip, legacy, simple
+  types.ts          Shared contracts: Settings, Asset, ConversionError, FileRecord, ...
+  convert.ts        convertFile: read, detect, convert, tidy, compress pictures, normalise errors
+  detect.ts         Extension map and signature sniffing; extOf
+  formats.ts        MIME, EXT_OF, VIEW (viewable pictures), CODE (code languages)
+  context.ts        Per-run state: assets, notes, progress, cancellation, nested ZIP entries
+  errors.ts         toConversionError: any thrown value to a message that is safe to show
+  libs.ts           One memoised loader per heavy library; a failed load can be retried
+  text.ts           Decoding, byte and name helpers, formatBytes, natural sort
+  xml.ts            Namespace-agnostic XML access by local name
+  zip.ts            openZip, byte budgets, preflight of raw ZIP structure
+  markdown.ts       Tables, fences, escaping, tidy (skips fenced code), footnote scoping
+  html.ts           HTML documents to Markdown, through Turndown
+  ooxml.ts          Charts and embedded data of Office and OpenDocument packages
+  images.ts         Canvas helpers, picture compression, SVG cleaning
+  export.ts         Picture modes, output size, word count, ZIP building
+  preview.ts        Markdown to sanitised HTML (marked + DOMPurify)
+  converters/
+    docx.ts, docx-prepare.ts    Word (mammoth); pptx.ts for PowerPoint
+    sheet.ts                    Excel and ODS (SheetJS); CSV and TSV as text
+    odf.ts, odf-styles.ts, rtf.ts, rtf-document.ts, epub.ts, ipynb.ts, eml.ts
+    zip.ts                      ZIP: converts each supported file inside
+    legacy.ts, ole.ts, binary-office.ts   .doc and .ppt (OLE2): text only
+    math-latex.ts               OMML and MathML equations to LaTeX
+    simple.ts                   Text, JSON, code, HTML, pictures, media, unknown
   pdf/
-    index.ts        convPDF: orchestration, cleanup, page loop, paragraph joining
-    adapter.ts      The only file that touches pdf.js operator lists and objects
-    geometry.ts     bbox, area, overlap, inBox, regions
-    lines.ts        toLines, finishLine
-    layout.ts       bodySize, headerFooter, isHead, headLevels, buildBlocks
-    tables.ts       pdfTable, gridOf, detectTables
-    figures.ts      addFig, placement of figures and tables among blocks
+    index.ts        convertPdf: read every page, measure, write; cleanup in finally
+    adapter.ts      The only file that reads pdf.js objects and operator lists
+    page.ts, model.ts, geometry.ts, lines.ts, order.ts (reading order by column gutters),
+    layout.ts (body size, running headers, heading levels), blocks.ts, tables.ts,
+    figures.ts, canvas.ts (page and picture rendering), text.ts (joins and writes Markdown)
 
 src/ui/
-  main.tsx, App.tsx, styles.css, sample.ts
-  state/            filesReducer, useConverter, useSettings, useAssetUrls, useToast
-  components/       TopBar, DropZone, SettingsPanel, FileQueue, OutputPanel, StatsBar, NotesList,
-                    Preview, SourceEditor, Gallery, FormatsTable, Footer, Toast, UpdateBanner
-  lib/download.ts   Anchor download, clipboard copy with fallback
-
-tests/fixtures/     Small generated files and the script that builds them
-tests/baseline/     What the legacy app produced for them, with a list of known defects
-tests/e2e/          Playwright specs
+  main.tsx, App.tsx, sample.ts       Entry, root component, first-visit sample document
+  state/
+    filesReducer.ts    Pure reducer for the file queue (actions: add, start, progress, done, ...)
+    useConverter.ts    Owns the reducer and runs one conversion at a time
+    useFileIntake.ts   Drop, paste and file picker input
+    useFileActions.ts  Remove, retry, edit, clear, with confirmation where needed
+    useAssetUrls.ts    Object URLs for the shown pictures
+    useSettings.ts     Settings in localStorage, validated on read
+    useTheme.ts        Light, dark or system theme, in localStorage
+    useToast.ts, useFocusRescue.ts
+  components/       About 30 components: queue, drop zone, output tabs, preview, editor,
+                    gallery, settings, dialogs, toast, update banner, error boundary
+  lib/              core.ts (the one core door), download.ts, pwa.ts, legacyCache.ts
+  styles.css, styles/ Split by area: base, controls, layout, output, overlays, queue
 ```
 
-Unit tests sit beside their source as `*.test.ts(x)`. All claude.ai-only features of the legacy app are removed.
+Unit tests sit beside their source as `*.test.ts(x)`. Shared helpers: `src/core/test-utils.ts`, `src/core/pdf/testkit.test-helpers.ts`, `src/ui/test/coreMock.ts`.
 
 ## 3. Public core API
 
-`src/core/index.ts` re-exports `types.ts` and exactly these functions:
+`src/core/index.ts` re-exports `types.ts` and these functions:
 
-```ts
-convertFile(file: File, options: ConvertOptions, request: ConvertRequest): Promise<ConversionResult>
-exportMarkdown(markdown: string, assets: readonly Asset[], mode: PictureMode): Promise<string>
-buildZip(entries: readonly ExportEntry[], mode: PictureMode): Promise<Blob>
-renderPreview(markdown: string, urls: ReadonlyMap<string, string>, mode: PictureMode): Promise<SanitizedHtml>
-measureOutput(markdown: string, assets: readonly Asset[], mode: PictureMode): OutputSize
-countWords(markdown: string): number
-uniqueBaseName(fileName: string, taken: ReadonlySet<string>): string
-formatBytes(bytes: number): string
-isViewable(ext: string): boolean
-toConversionError(error: unknown, ext: string): ConversionError
-```
+| Function | Purpose |
+|---|---|
+| `convertFile(file, options, request)` | Converts one `File`. Rejects only with `ConversionError`. A stop has code `aborted`. |
+| `exportMarkdown(markdown, assets, mode)` | Returns the Markdown for one picture mode. |
+| `buildZip(entries, mode)` | Builds a ZIP Blob of several files. |
+| `renderPreview(markdown, urls, mode)` | Returns `SanitizedHtml`. `urls` maps asset names to object URLs. |
+| `measureOutput(markdown, assets, mode)` | Sizes of the output for the status bar. |
+| `countWords(markdown)` | Word count, ignoring picture syntax. |
+| `uniqueBaseName(fileName, taken)` | Makes a base name unique: `name`, `name-2`, `name-3`. |
+| `formatBytes(bytes)` | Human-readable size. |
+| `isViewable(ext)` | True for pictures a browser can draw. |
+| `toConversionError(error, ext)` | Maps any error to a `ConversionError`. |
 
-- `convertFile` rejects only with `ConversionError`. A stop has code `aborted`.
-- `exportMarkdown`: `files` returns the text unchanged, `embed` inlines data URIs, `none` strips pictures.
-- `buildZip`: `none` writes only `.md` files; `files` and `embed` write `.md` plus `images/`.
-- `renderPreview` takes a map from `Asset.name` to object URL. If it rejects, the UI shows plain text.
-- `uniqueBaseName` is the legacy `slug` plus a `-2`, `-3` suffix.
-- The UI names ZIPs `<base>-markdown.zip` for one file and `markdown-files.zip` for several.
+Picture modes (`PictureMode`): `files` writes pictures as separate files, `embed` inlines them as data URIs, `none` removes them. `buildZip` with `none` writes only `.md` files. The UI names ZIPs `<base>-markdown.zip` (one file) or `markdown-files.zip` (several).
 
 ## 4. Data flow
 
 ```
 drop / paste / pick
-  -> useConverter.add: FileRecord 'queued', unique base name
-  -> runner takes the first queued record, snapshots settings
-  -> convertFile: read -> detect -> converter(source, ctx) -> tidy -> optimise pictures -> result
+  -> useFileIntake -> useConverter.add: record 'queued' with a unique base name
+  -> runner takes the first queued record and snapshots the settings
+  -> convertFile: read -> detect -> converter(source, ctx) -> finishMarkdown -> compress pictures
   -> reducer: 'done' | 'error' | 'stopped'
   -> selected file: useAssetUrls -> renderPreview -> Preview
   -> copy / exportMarkdown / buildZip -> download
 ```
 
-- One file converts at a time, to bound memory.
-- A converter owns `source.buffer`; pdf.js may transfer it. The UI keeps the `File`, so retry re-reads it.
-- ZIP entries go through `ctx.convertNested`, which applies depth, tidy and footnote scoping.
-- `tidy` skips fenced code. `.md` and `.txt` input gets newline normalisation only.
-- Page, slide, sheet, chapter and picture loops yield to the event loop between units.
+- One file converts at a time. A converter owns `source.buffer`, so the UI keeps the `File` for retries.
+- ZIP entries go through `ctx.convertNested`, which applies depth limits, tidying and footnote scoping.
+- `tidy` skips fenced code. Page, slide, sheet, chapter and picture loops yield to the event loop.
+- Detection uses the extension, then the first bytes: `%PDF`, ZIP (the parts tell DOCX, PPTX, XLSX, EPUB and ODF apart), OLE2, RTF, image signatures, and HTML. A password-protected OOXML file is an OLE2 container with an `EncryptedPackage` stream and gets a `password` error.
 
 ## 5. State model
 
@@ -116,25 +121,27 @@ queued -> stopped                    (Stop)
 done | error | stopped -> queued     (Convert again / Try again)
 ```
 
-- `FileRecord` is a union on `status`. `useConverter` holds a reducer and one runner ref; `App` passes props down.
-- `markdown` on a done record is the editable text. "Convert again" discards edits, so ask first if it differs.
-- Progress dispatches are limited to one per animation frame.
-- A working file cannot be removed.
-- The sample loads first and is removed when the first real file is added.
-- Settings use the legacy key `f2md-opt2`. Each field is validated and unknown ones ignored.
-- Changing `pics` updates preview, sizes and exports at once. Other settings apply to the next conversion.
+- `FileRecord` is a union on `status`. The reducer (`filesReducer.ts`) is pure and unit-tested. `useConverter` holds the reducer and one runner ref.
+- `markdown` on a done record is the editable text. "Convert again" discards edits, so the UI asks first when they differ.
+- Progress updates run at most once per animation frame. A working file cannot be removed.
+- The sample document loads on first visit and is removed when the first real file is added.
+- Settings live in `f2md-opt2` (JSON, validated on read). The theme lives in `f2md-theme`. A picture-setting change updates the preview and exports at once; other settings apply to the next conversion.
 
 ## 6. Errors, cancellation, object URLs
 
-**Errors.** Converters throw `ConversionError` where they know the cause. `convertFile` maps the rest. `message` is safe to show; the original is in `cause`. Optional extras may fail with a note, but any catch block first calls `rethrowIfAborted`.
+**Errors.** Converters throw `ConversionError` with a code (`aborted`, `empty`, `password`, `damaged`, `unreadable`, `too-large`, `archive-limit`, `library-load`, `invalid-json`, `unknown`). The `message` is safe to show; the original is in `cause`. Catch blocks call `rethrowIfAborted` first, so a stop is never hidden.
 
-**Cancellation.** Each run has its own AbortController. Stop aborts it, marks queued files stopped and installs a new controller at once, so files added afterwards run normally. The runner waits for `convertFile` to settle before the next file. Converters check the signal between units; PDF also cancels rendering. mammoth and SheetJS cannot be interrupted mid-call, so the label shows "Stopping".
+**Cancellation.** Stop aborts the run's `AbortController`, marks queued files as stopped and creates a new controller, so later files run normally. The runner waits for `convertFile` to settle. mammoth and SheetJS cannot be interrupted mid-call, so the UI shows "Stopping" until they return.
 
-**Object URLs.** `useAssetUrls` creates URLs for the selected record and revokes them in effect cleanup. Download URLs are revoked after a short delay.
+**Object URLs.** `useAssetUrls` creates URLs for the selected record and revokes them in effect cleanup. Download URLs are revoked after five seconds (`lib/download.ts`).
 
-**PDF cleanup.** `pdf/index.ts` cleans up every page and destroys the loading task in `finally`.
+**Library load failures.** `libs.ts` clears a failed load, so "Try again" can retry. PDF destroys its loading task on abort, in `pdf/index.ts`.
 
 ## 7. Security
+
+### Content-Security-Policy
+
+`csp.ts` holds the policy. Two strings come from it:
 
 ```
 default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:;
@@ -142,88 +149,110 @@ font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self';
 object-src 'none'; base-uri 'none'; form-action 'none'
 ```
 
-- The CSP ships as a meta tag (GitHub Pages has no custom headers), injected only at build, and as a header elsewhere, with `frame-ancestors 'none'` added. A test asserts every deployment file matches `csp.ts`.
-- Other headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`.
-- Input HTML is parsed with DOMParser only and never attached to the live document.
-- `renderPreview` is the only producer of `SanitizedHtml`; `Preview` is the only user of `dangerouslySetInnerHTML`.
-- DOMPurify forbids `style`, `form`, `iframe` and similar tags plus the `style` attribute, and prefixes `id` and `name`. Links get `target=_blank` and `rel="noopener noreferrer"`; `data:` and `blob:` are allowed on images only.
-- Remote pictures stay in the Markdown, but the preview shows a labelled placeholder, which stops tracking pixels.
-- Text taken from documents is escaped so `<`, `*` and similar characters cannot become live HTML or formatting. Extracted SVGs lose scripts and event handlers.
-- Numbers read from files are capped before use as lengths (chart index, repeat counts, colspan, sheet range).
+- `CSP` is the meta-tag form. The build injects it into `index.html` as a `<meta http-equiv>` tag, and only at build time. The dev server needs inline scripts.
+- `CSP_HEADER` adds `frame-ancestors 'none'`, which a meta tag ignores. Header files use it.
+- The policy has no `unsafe-inline`, no `unsafe-eval` and no `wasm-unsafe-eval`. pdf.js therefore runs with `useWasm: false` and its JavaScript decoders. `enableXfa` is off.
+- `tests/deploy.test.ts` checks that `public/_headers`, `vercel.json` and `deploy/security-headers.conf` contain `CSP_HEADER`, and that `CSP` never contains `unsafe`.
+- Other headers: `nosniff`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that turns off camera, microphone, geolocation, payment and USB, and `Cross-Origin-Opener-Policy: same-origin`.
 
-Archive limits (constants in `zip.ts`), counted while streaming because declared sizes can lie. DOCX, XLSX and ODS get a streaming preflight because mammoth and SheetJS unzip internally.
+### Document content
+
+- Input HTML is parsed with DOMParser only. It is never attached to the live document.
+- `renderPreview` is the only producer of `SanitizedHtml`. `Preview` is the only user of `dangerouslySetInnerHTML`.
+- DOMPurify runs with `USE_PROFILES: { html: true }`, and forbids tags such as `style`, `form`, `iframe`, `object`, `embed`, `svg`, `math` and `template`. It also forbids attributes such as `class`, `style`, `srcset`, `action`, `formaction` and `usemap`. It prefixes `id` and `name` (`SANITIZE_NAMED_PROPS`).
+- Links keep their `href` only if it starts with `http:`, `https:`, `mailto:` or `#`. Every link opens in a new tab with `rel="noopener noreferrer"`.
+- Document pictures are shown from object URLs. Remote pictures become a placeholder (`[Remote picture: alt]`), so the preview never loads them.
+- Document text is escaped, so `<` and `*` cannot become HTML or formatting. Extracted SVGs go through `cleanSvg`, which removes script elements and attributes. An SVG that fails to parse becomes an empty SVG.
+- Numbers read from files are capped before they size anything: 10,000 chart points, 10,000 table rows, 1,000 columns, 500,000 table cells, 4,000 vector paths per page.
+
+### Archive limits and preflight
+
+Limits are constants in `zip.ts` and `context.ts`. They count bytes actually produced by inflation, not the sizes declared in the archive, because declared sizes can lie.
 
 | Limit | Value |
 |---|---|
-| Inflated bytes per top-level file, nested included | 1 GiB |
+| Inflated bytes per top-level file, nested archives included | 1 GiB |
 | Inflated bytes per entry | 512 MiB |
 | Entries per archive | 10,000 |
 | Nested archive depth | 3 |
-| Files converted per archive | 80 |
+| Files converted from one ZIP | 80 |
 
-## 8. PWA
+DOCX, XLSX and ODS are unzipped by mammoth and SheetJS, which do not apply these limits. So `openZip(...).preflight()` runs first. It reads the raw ZIP structure and rejects an archive with any of these faults:
 
-- `registerType: 'prompt'`: an automatic reload would destroy results held in memory. `UpdateBanner` offers "Reload" and "Later".
-- All JS chunks are precached, including the pdf.js worker, so every format works offline.
-- pdf.js CMaps, fonts and decoder fallbacks are cached on first use, under a versioned path.
-- The legacy cache `f2md-v3` is deleted at startup.
+- The end-of-central-directory record is missing, or its counts disagree, or the central directory does not end exactly where the end record starts. This also rejects ZIP64 layouts and data placed before the archive.
+- A central entry has no matching local header at its offset, or the local header's name or compression method differs from the central record.
+- A compression method other than stored (0) or deflate (8).
+- Two entries with the same name (compared byte for byte).
+- Entry data that overlaps another entry, or extends into the central directory. Entries that share bytes could be inflated many times over.
+- A stored entry whose sizes disagree, or that carries a ZIP64 extra field.
+- A directory entry that carries data.
+- A deflated entry whose stream is corrupt. It is inflated in full with a strict decoder, and its output counts against the limits.
+- A file count that differs from the count JSZip sees. Names that JSZip would merge are rejected.
 
-## 9. Testing and deployment
+Nested archives (an `index.zip` inside a Numbers file) are checked the same way, recursively.
+
+Each failure is a `damaged` error, or `archive-limit` when a size or count limit is passed.
+
+## 8. Preview
+
+- `renderPreview` renders with marked (GFM), sanitises with DOMPurify, then fixes pictures and links (section 7). With picture mode `none`, pictures are stripped first. If rendering fails, the UI shows plain Markdown.
+- Above 200,000 characters the preview is shortened. Picture data URIs do not count. The cut falls at a line break, or a space in one long line, and an open code fence is closed. A notice says the download is complete.
+
+## 9. PWA
+
+- `registerType: 'prompt'`. An automatic reload would discard results in memory, so `UpdateBanner` offers "Reload" and "Later". Only the tab that asked reloads itself.
+- JS, CSS, HTML, SVG, PNG and manifest files are precached (26 entries, about 3 MB at build). pdf.js data under `pdfjs/<version>/` is cached on first use (CacheFirst, up to 80 entries), so a PDF that needs a new CMap needs a connection once.
+- The old cache `f2md-v3` from the single-file version is deleted at start-up.
+
+## 10. Build configuration
+
+- `base: './'`, so one `dist/` works at the root or under `/file-to-md/`.
+- The build copies `cmaps`, `standard_fonts`, `wasm` and `iccs` from `pdfjs-dist` to `dist/pdfjs/<version>/`. `__PDFJS_VERSION__` holds that version.
+- `public/_headers` and `.nojekyll` are copied to `dist/`. `.nojekyll` stops GitHub Pages from ignoring files that start with an underscore.
+
+## 11. Testing and deployment
 
 | Layer | Tool | Covers |
 |---|---|---|
-| Unit | Vitest, jsdom | Markdown, text, detection, errors, reducer, converters that need no canvas |
-| Component | Vitest, Testing Library | Queue, settings, tabs, keyboard use, error states |
-| End to end | Playwright on the production build | Every fixture, canvas, pdf.js worker, downloads, CSP, offline, subpath, axe |
+| Unit and component | Vitest (jsdom), Testing Library | Markdown, detection, errors, reducer, preflight, queue, settings, deployment files vs `csp.ts` |
+| End to end | Playwright, Chromium, production build | Every fixture, downloads, keyboard, axe, offline, sub-path hosting, CSP |
 
-E2E fails on any script CSP violation or off-origin request. `base: './'` makes one `dist/` work at any path.
+- Unit tests run in jsdom (`vitest.config.ts`). Coverage counts `src/**`.
+- `tests/e2e/server.mjs` serves `dist/` (or `E2E_DIST`) twice: at `/` with the `public/_headers` headers, and at `/file-to-md/` without them, as GitHub Pages does.
+- Every end-to-end test fails on an off-origin request, a CSP violation, a page error, an unexpected dialog, or a payload from a hostile document. A guard spec checks that the guard catches a violation.
+- Fixtures in `tests/fixtures/` come from `tests/fixtures/generate.py`. `tests/baseline/` holds the legacy app's output.
+
+CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests:
+
+- `check`: `npm ci`, `npm audit --omit=dev`, typecheck, lint, unit tests, build.
+- `e2e`: installs Chromium, builds, runs Playwright; uploads the report on failure.
+- `container`: builds the Docker image, checks `/healthz` and the CSP header.
+
+`pages.yml` runs only when started by hand. It runs `npm run check`, then deploys `dist` to GitHub Pages.
 
 | Target | Headers | Notes |
 |---|---|---|
-| GitHub Pages | Meta CSP only | `.nojekyll`; no `frame-ancestors` |
-| Netlify, Cloudflare Pages | `_headers` | |
+| GitHub Pages | Meta CSP only | No `frame-ancestors`. Needs a manual run. |
+| Netlify, Cloudflare Pages | `public/_headers` | Netlify also reads `netlify.toml` |
 | Vercel | `vercel.json` | |
-| nginx container | `nginx.conf` | Unprivileged, port 8080, correct MIME for `.mjs` and `.wasm` |
+| nginx container | `deploy/nginx.conf` | Unprivileged, port 8080, `/healthz`, correct MIME types for `.mjs` and `.wasm` |
 
-Hashed assets are immutable for one year; `index.html`, `sw.js` and the manifest are `no-cache`. In nginx, an `add_header` inside a `location` drops inherited headers, so each location includes them.
+nginx drops inherited `add_header` lines in any location that sets its own, so each location includes `security-headers.conf`. Hashed assets are cached for one year; `index.html`, `sw.js` and the manifest are `no-cache`.
 
-## 10. Legacy bugs not ported
-
-Observed defects are in `tests/baseline/FINDINGS.md`. Found by reading the code:
-
-- `tidy` edits code: `[^a-z]` becomes `<sup>`, lone `#` lines vanish. It strips U+200C and U+200D, breaking Persian, Indic text and emoji.
-- PDF pages under 25 characters lose their text. Keep the text; add the page image only when there is paint.
-- PDF footnotes are de-duplicated by number, so restarted numbering loses notes. Footnote ids collide between files in a ZIP.
-- PDF picture de-duplication samples about 64 values, so different pictures can be dropped. Hash all pixels.
-- EPUB XHTML is parsed as HTML, where `<title/>` or `<script/>` swallows the chapter.
-- `rowspan` and ODF `number-columns-repeated` are ignored, so columns shift.
-- RTF ignores `\ansicpg`.
-- EML: adjacent encoded words keep a stray space; RFC 2231 file names are not decoded.
-- `.doc` or `.ppt` files that are really RTF or HTML go to the binary scraper.
-- Very long sheets overflow `Math.max(...rows)`. An empty table crashes `mdTable`. A malformed `%` in an EPUB href fails the book.
-- Any password error says "This PDF".
-- `Dockerfile` inside a ZIP folder is not recognised; extension lookup hits `Object.prototype` names.
-- A file added after Stop is stopped too. A stop inside the last ZIP entry is reported as done.
-- A failed PDF never destroys its document. One file can mix two settings.
-- Page-wide drag handlers block dragging text into the editor.
-
-Kept on purpose: relative links reduced to their text, first occurrence only for repeated PDF pictures, the 2,000-row and 80-file limits, ZIP export ignoring `embed`.
-
-## 11. Key decisions
+## 12. Key decisions
 
 | Decision | Gain | Cost |
 |---|---|---|
-| Converters on the main thread | DOMParser and canvas work; simple | Long mammoth or SheetJS calls freeze the UI |
-| Reducer and one hook | Small and testable | Some prop passing |
-| Core returns Blobs | No URL leaks; easy tests | UI needs a URL hook |
-| Relative base | One build for every host | No nested routes |
-| Prompted updates | Never loses work | Users may lag a version |
-| Precache all chunks | Full offline; no stale chunks | A few MB after first load |
-| `@e965/xlsx` 0.20.3 | Installs from npm; fixes known advisories | Third-party republish; pinned |
-| pdf.js legacy build | Wider browser support | Larger chunk |
+| Converters on the main thread (pdf.js has a worker) | DOMParser and canvas work directly | A long mammoth or SheetJS call freezes the tab |
+| Core returns Blobs | No object URL leaks | The UI needs a URL hook |
+| Relative base path | One build for every host | No absolute links |
+| Prompted updates | Work in memory is never lost | Visitors may lag a version |
+| Precache all app chunks | Full offline use | Several MB stored by the browser |
+| `@e965/xlsx`, locked to 0.20.3 | An npm build of SheetJS | Third-party republish |
+| pdf.js legacy build, no WebAssembly | Wider support; strict CSP holds | Larger bundle; slower image decoding |
 
-## 12. Risks
+## 13. Limits and risks
 
-- **pdf.js 3 to 6**: `constructPath` arguments and bounds order changed, images may arrive as `ImageBitmap`, and `render` takes `canvas`. Isolated in `pdf/adapter.ts`. CMaps, fonts and decoder files must be copied to `dist`.
-- **pdf.js and CSP**: some image decoders use WebAssembly. `useWasm: false` with the shipped JS fallback avoids `'wasm-unsafe-eval'`.
-- **Memory**: large files can exhaust a tab, especially on phones. Keep the 300 MB warning, cap canvas area, convert one file at a time.
+- **Memory.** Large files can exhaust a tab, especially on phones. The app warns above 300 MB. Canvas size is capped, and PDF pictures over 40 million pixels are skipped.
+- **pdf.js upgrades.** All calls into pdf.js are in `pdf/adapter.ts`. After an upgrade, check that the data folders still reach `dist/pdfjs/<version>/`.
+- **Legacy defects.** `tests/baseline/FINDINGS.md` lists defects found in the output of the legacy single-file app, with the outputs it produced. It describes the legacy app, not this one. Limits for users are in the README.
