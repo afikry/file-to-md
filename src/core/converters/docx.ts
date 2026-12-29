@@ -1,0 +1,42 @@
+import { rethrowIfAborted } from '../context';
+import { htmlToMd } from '../html';
+import { loadMammoth } from '../libs';
+import { zipExtras } from '../ooxml';
+import type { Converter } from '../types';
+import { openZip } from '../zip';
+
+const STYLE_MAP = [
+  "p[style-name='Title'] => h1:fresh",
+  "p[style-name='Caption'] => p.caption:fresh",
+  "p[style-name^='TOC'] => !",
+  "p[style-name^='toc'] => !",
+  "p[style-name^='Table of Figures'] => !",
+  "p[style-name^='Contents'] => !",
+];
+
+export const convertDocx: Converter = async (source, ctx) => {
+  const zip = await openZip(source.buffer, ctx);
+  // mammoth unzips by itself, so the size limits are checked first.
+  await zip.preflight();
+  const mammoth = await loadMammoth();
+  ctx.progress(0.2, 'Reading document');
+  // The browser build reads arrayBuffer; the Node build used by tests reads buffer.
+  const input = { arrayBuffer: source.buffer, buffer: new Uint8Array(source.buffer) };
+  const result = await mammoth.convertToHtml(input as unknown as { arrayBuffer: ArrayBuffer }, {
+    styleMap: STYLE_MAP,
+    convertImage: mammoth.images.imgElement(async (image) => ({
+      src: `data:${image.contentType};base64,${await image.read('base64')}`,
+    })),
+  });
+  rethrowIfAborted(ctx);
+  ctx.progress(0.7, 'Writing Markdown');
+  let md = await htmlToMd(result.value, ctx);
+  try {
+    const extras = await zipExtras(zip, ctx, { charts: /^word\/charts\/chart\d+\.xml$/ });
+    if (extras) md += `\n\n${extras}`;
+  } catch {
+    rethrowIfAborted(ctx);
+    ctx.note('Some charts in this document could not be read.');
+  }
+  return md;
+};

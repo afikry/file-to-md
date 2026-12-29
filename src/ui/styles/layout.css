@@ -1,0 +1,139 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100dvh;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 clamp(10px, 2vw, 24px) 6px;
+}
+#main { display: flex; flex-direction: column; flex: 1; gap: 12px; min-height: 0; }
+
+.topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; }
+.logo { width: 32px; height: 32px; flex: none; }
+.logo rect { fill: var(--acc); }
+.logo path {
+  fill: none;
+  stroke: var(--acc-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.topbar h1 { font-size: 17px; letter-spacing: -0.01em; }
+.pill { margin-left: auto; font-size: 13px; color: var(--mute); }
+.theme { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); }
+.theme select {
+  min-height: var(--target);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.intake,
+.addbar,
+.settings,
+.files,
+.output {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.intake { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); flex: none; }
+.intake .settings { border: 0; box-shadow: none; background: none; align-content: center; }
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 300px;
+  margin: 10px;
+  padding: 28px 20px;
+  border: 2px dashed var(--acc);
+  border-radius: 9px;
+  background: var(--accsoft);
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.drop:hover, .drop.over { background: color-mix(in srgb, var(--acc) 18%, var(--card)); }
+.drop.over { border-style: solid; }
+.drop h2 { font-size: 21px; letter-spacing: -0.01em; }
+.drop .btn { min-height: 44px; padding: 0 22px; font-size: 15px; }
+.drop-formats { font-size: 13px; color: var(--mute); max-width: 48ch; }
+.drop-icon { width: 60px; height: 60px; }
+.drop-icon .sheet { fill: var(--card); stroke: var(--acc); stroke-width: 2.5; }
+.drop-icon .lines { stroke: var(--acc); stroke-width: 2.5; stroke-linecap: round; opacity: 0.55; }
+.drop-icon .dot { fill: var(--acc); }
+.drop-icon .arrow {
+  fill: none;
+  stroke: var(--acc-ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.addbar { display: flex; align-items: center; gap: 12px; padding: 8px; }
+.addbar p { flex: 1; font-size: 13px; color: var(--mute); }
+.settings { display: grid; gap: 14px; padding: 16px 20px; }
+.compact .settings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.compact .settings .hint { grid-column: 1 / -1; }
+.hint { font-size: 13px; color: var(--mute); }
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.app:not(.compact) .workspace { min-height: 560px; }
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+/* A large enough window: the page stays put and each pane scrolls. */
+@media (min-width: 900px) and (min-height: 640px) {
+  .app.compact { height: 100dvh; }
+  .compact .workspace {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .compact .output { overflow: hidden; }
+  .compact .panel, .compact .output > .panel-message { flex: 1; min-height: 0; overflow: auto; }
+  .compact .panel-source { overflow: hidden; }
+}
+
+@media (max-width: 899px) {
+  .intake, .workspace, .compact .settings { grid-template-columns: minmax(0, 1fr); }
+  .drop { min-height: 240px; }
+}
+@media (max-width: 600px) {
+  .pill, .addbar p { display: none; }
+  .theme { margin-left: auto; }
+  .addbar { justify-content: space-between; }
+}
+@media (max-width: 380px) {
+  .theme span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

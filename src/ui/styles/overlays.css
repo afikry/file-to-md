@@ -1,0 +1,94 @@
+.dialog {
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
+  overflow-wrap: anywhere;
+}
+.dialog.wide { width: min(780px, calc(100vw - 24px)); }
+.dialog::backdrop { background: rgb(6 12 16 / 55%); }
+.dialog h2 { font-size: 18px; }
+.dialog > p { margin: 10px 0 0; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.formats { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+.formats th, .formats td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+@media (max-width: 600px) {
+  .formats thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .formats tr, .formats th, .formats td { display: block; }
+  .formats th, .formats td { border: 0; padding: 2px 0; }
+  .formats tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .formats td::before { content: attr(data-label) ': '; font-weight: 600; color: var(--mute); }
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 8px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--acc);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accsoft) 90%, transparent);
+  font-size: 22px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.toast, .banner {
+  border-radius: var(--radius);
+  font-size: 14px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  z-index: 15;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.toast.on { opacity: 1; }
+.banner {
+  position: fixed;
+  right: 12px;
+  bottom: 40px;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: min(440px, calc(100vw - 24px));
+  padding: 12px;
+  border: 1px solid var(--acc);
+  background: var(--card);
+}
+.banner p { flex: 1 1 200px; }
+
+.crash { max-width: 520px; margin: 15vh auto; padding: 24px; }
+.crash h1 { font-size: 22px; }
+.crash p { margin: 10px 0 16px; }
+.crash .btn { margin: 0 8px 8px 0; }

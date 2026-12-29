@@ -116,7 +116,7 @@ try {
         status: r.status,
         error: r.error,
         notes: r.notes,
-        assets: r.assets.map(({ data, ...meta }) => meta),
+        assets: r.assets.map((a) => ({ ...a, data: undefined })),
         mdLength: r.md.length,
         sourceBytes: (await stat(path.join(FIXTURES, name))).size,
         pwned: r.pwned,
